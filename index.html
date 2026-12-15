@@ -197,11 +197,6 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
     <div id="revOut" aria-live="polite" hidden></div>
     <p id="revMeta"></p>
   </div>
-  <div class="free" id="freeRev" hidden>
-    <b>무료 AI로 오늘 운동 평가받기</b>
-    <span>키 없이 평소 쓰는 AI 채팅에서 평가받아요. 누르면 오늘 기록과 평가 요청이 복사되고 AI 사이트가 열려요. 채팅창에 붙여넣기만 하세요.</span>
-    <div class="fl"><a class="fa" data-k="rev" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT에서 열기</a><a class="fa" data-k="rev" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini에서 열기</a><a class="fa" data-k="rev" href="https://claude.ai/new" target="_blank" rel="noopener">Claude에서 열기</a><button class="fa fc" data-k="rev">복사만</button></div>
-  </div>
   <div class="tools">
     <button class="ghost" id="copy">텍스트로 복사</button>
     <button class="ghost" id="delDay">이 날 기록 지우기</button>
@@ -258,14 +253,6 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
 .aisw label{opacity:.85;flex:none}
 .aisel{min-height:36px;padding:4px 10px;font-size:14px;border-radius:999px;border:0;background:rgb(255 255 255/.16);color:var(--on);width:auto}
 .aisel option{color:#14161c}
-.free{display:grid;gap:8px;background:var(--card);border-radius:16px;padding:14px;margin:12px 0;font-size:14px}
-.free[hidden]{display:none}
-.free>b{font-size:16px}.free>span{color:var(--mut);line-height:1.5}
-.free .chips{margin:0}.free .chips button{background:var(--bg)}
-#freeQ{width:100%;min-height:64px;border-radius:12px;border:1px solid var(--line);padding:10px 12px;font:15px/1.5 "Noto Sans KR",sans-serif;background:var(--bg);color:var(--ink);resize:vertical}
-.fl{display:flex;gap:6px;flex-wrap:wrap}
-.fa{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--acc);color:var(--on);font-weight:700;font-size:14px;text-decoration:none}
-.fa.fc{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .aioff{display:grid;gap:6px;background:var(--card);border-radius:16px;padding:14px;margin:18px 0 8px;font-size:14px}
 .aioff[hidden]{display:none}
 .aioff b{font-size:16px}.aioff span{color:var(--mut)}
@@ -286,13 +273,6 @@ details{background:var(--card);border-radius:14px;padding:12px 14px;margin:16px 
 summary{font-weight:700;cursor:pointer;min-height:24px}
 </style>
 <section id="p-rec" role="tabpanel" aria-labelledby="t-rec" hidden>
-  <div class="free" id="freeAsk">
-    <b>무료 AI에 물어보기 (키 없이)</b>
-    <span>질문과 최근 6주 기록, 내 메모를 정리해서 복사하고 AI 사이트를 열어 줘요. 열린 채팅창에 붙여넣기만 하면 돼요. 무료 버전으로도 충분해요.</span>
-    <div class="chips" id="freePre"><button type="button">다음 운동 날 뭘 얼마나 할지 짜줘</button><button type="button">다음 주 분할과 부위별 세트 계획</button><button type="button">정체된 종목이 있는지 봐줘</button></div>
-    <textarea id="freeQ" placeholder="질문을 고르거나 직접 적어 주세요" aria-label="무료 AI에 물어볼 질문"></textarea>
-    <div class="fl"><a class="fa" data-k="ask" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT에서 열기</a><a class="fa" data-k="ask" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini에서 열기</a><a class="fa" data-k="ask" href="https://claude.ai/new" target="_blank" rel="noopener">Claude에서 열기</a><button class="fa fc" data-k="ask">복사만</button></div>
-  </div>
   <div id="aiOff" class="aioff" hidden><b id="aiOffT">AI 추천이 꺼져 있어요</b><span id="aiOffD">Claude, ChatGPT, Gemini 중 하나를 연결하면 계획 짜기, 평가, 질문 답변을 받을 수 있어요.</span><button id="aiOnBtn">AI 연결하기</button></div>
   <div id="ai" hidden>
     <h2 id="aiTitle">AI에게 물어보기</h2>
@@ -624,7 +604,6 @@ function renderLog(){
   renderSum();renderRev();
 }
 function renderRev(){
-  $('#freeRev').hidden=!model.items.length;
   const on=typeof aiReady==='function'&&aiReady()&&model.items.length>0;
   $('#rev').hidden=!on;if(!on)return;
   if(revBusy)return;
@@ -1176,24 +1155,6 @@ function setAI(v){
 }
 for(const id of ['aiSel','revSel'])$('#'+id).onchange=e=>setAI(e.target.value);
 $('#aiOnBtn').onclick=()=>{if(!aiOn){setAI(inClaude?'claude':aiProv);return}openSet();if(!inClaude)setTimeout(()=>{const k=$('#keyIn');k.scrollIntoView({block:'center'});k.focus()},80)};
-/* ---------- free AI via copy + open ---------- */
-function freeText(kind){
-  if(kind==='rev')return buildReview();
-  const q=$('#freeQ').value.trim()||'다음 운동 날 뭘 얼마나 할지 짜줘';
-  return buildPrompt(q);
-}
-async function copyText(t){
-  try{await navigator.clipboard.writeText(t);return true}catch(e){}
-  try{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}
-}
-for(const box of ['freeRev','freeAsk'])$('#'+box).addEventListener('click',e=>{
-  const el=e.target.closest('.fa');if(!el)return;
-  const kind=el.dataset.k;
-  if(kind==='rev'&&!model.items.length){e.preventDefault();return toast('오늘 기록이 없어요')}
-  const t=freeText(kind);
-  copyText(t).then(ok=>toast(ok?(el.tagName==='A'?'복사했어요. 열린 채팅창에 붙여넣기 하세요':'복사했어요. 쓰는 AI 채팅에 붙여넣기 하세요'):'복사가 안 됐어요. 다시 눌러 주세요'));
-});
-$('#freePre').onclick=e=>{const b=e.target.closest('button');if(b){$('#freeQ').value=b.textContent;$('#freeQ').focus()}};
 async function showAI(){
   renderAiSel();
   $('#aiTitle').textContent=aiName()+'에게 물어보기';$('#revSub').textContent=`구성, 세트 수, 볼륨, 강도를 ${aiName()}가 오늘 기록과 지난 기록을 보고 평가해요`;
