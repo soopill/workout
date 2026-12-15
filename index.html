@@ -131,7 +131,6 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
 .revcp{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:4px 0 12px}
 .revcp b{font-size:16px}.revcp p{margin:4px 0 10px;font-size:14px;color:var(--mut);line-height:1.5}
 #revCopy{display:block;width:100%;background:var(--acc);color:var(--onacc);font-weight:700;font-size:16px}
-.revcp.sub{padding:12px 14px}.revcp.sub b{font-size:15px}.revcp.sub #revCopy{background:var(--acc2);color:var(--acc);font-size:15px}
 #revPeek{margin:10px 0 0;padding:0;background:none}#revPeek summary{font-size:13px;color:var(--mut);min-height:40px;display:flex;align-items:center}
 #revTxt{white-space:pre-wrap;font:13px/1.55 inherit;font-family:inherit;background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;margin:4px 0 0;max-height:260px;overflow:auto}
 #revGo{display:block;width:100%;background:#fff;color:#14161c;font-weight:700;font-size:16px}
@@ -727,7 +726,7 @@ const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-const APP_VER='2026-12-15c';
+const APP_VER='2026-12-15d';
 const inClaude=!!(window.claude&&window.claude.use);
 const inApp=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 /* ---------- installable app (outside Claude only) ---------- */
@@ -849,11 +848,7 @@ function renderLog(){
 }
 function renderRev(){
   const on=typeof aiReady==='function'&&aiReady()&&model.items.length>0;
-  const rdy=typeof aiReady==='function'&&aiReady();
-  $('#revCp').hidden=!(model.items.length>0);
-  $('#revCp').classList.toggle('sub',!!rdy);
-  $('#revCpT').textContent=rdy?'다른 AI에게도 물어보기':'AI에게 오늘 운동 물어보기';
-  $('#revCpD').textContent=rdy?'같은 내용을 복사해서 ChatGPT, Gemini 같은 다른 AI 채팅에 붙여 넣을 수 있어요.':'오늘 기록, 지난 기록, 몸 상태, 평가 요청까지 한 번에 복사해요. ChatGPT, Gemini, Claude 같은 AI 채팅에 붙여 넣기만 하면 평가해 줘요.';
+  $('#revCp').hidden=!(model.items.length>0&&!(typeof aiReady==='function'&&aiReady()));
   if(!$('#revCp').hidden&&$('#revPeek').open)$('#revTxt').textContent=buildReview();
   $('#rev').hidden=!on;if(!on)return;
   if(revBusy)return;
@@ -1643,7 +1638,7 @@ function renderAiSel(){
   const opts=inClaude?[['claude','Claude (내 계정)']]:Object.keys(PROV).map(p=>[p,PROV[p].n+(keyOf(p)?'':' · 키 넣기')]);
   const h=[...opts,['off','AI 끄기']].map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${esc(l)}</option>`).join('');
   for(const id of ['aiSel','revSel'])$('#'+id).innerHTML=h;
-  const off=$('#aiOff');off.hidden=aiReady();
+  const off=$('#aiOff');off.hidden=aiReady()||!aiOn;
   if(!aiReady()){
     if(aiOn&&!inClaude){$('#aiOffT').textContent=PROV[aiProv].n+' 키가 필요해요';$('#aiOffD').textContent=`${PROV[aiProv].co} API 키를 넣으면 바로 쓸 수 있어요. 다른 AI로 바꾸려면 설정에서 고르면 돼요.`;$('#aiOnBtn').textContent='키 넣기'}
     else if(aiOn&&inClaude){$('#aiOffT').textContent='Claude에 연결하는 중이에요';$('#aiOffD').textContent='잠시 뒤에도 안 되면 페이지를 새로고침해 주세요.';$('#aiOnBtn').textContent='설정 열기'}
