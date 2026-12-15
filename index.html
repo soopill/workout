@@ -83,7 +83,19 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
 .cnote{font-size:13px;color:var(--mut);margin:8px 0 0}
 .ex{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
 .ex header{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.ex h3{font-size:22px}
+.ex h3{font-size:22px;display:flex;align-items:center;gap:8px}
+.ex .hbtn{display:flex;align-items:center;gap:4px}
+.ex .fold{background:var(--acc2);color:var(--acc);font-weight:700;font-size:14px;padding:0 12px;min-height:36px}
+.ex.fin{padding:0;overflow:hidden}
+.exsum{display:flex;align-items:center;gap:12px;width:100%;background:none;color:var(--ink);padding:12px 14px;text-align:left;min-height:64px;border-radius:16px}
+.exm{flex:1;min-width:0;display:grid;gap:2px}.exm b{font-size:17px}.exm small{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fck{flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:var(--acc);color:var(--onacc);display:grid;place-items:center;font-weight:900;font-size:16px}
+.fck.sm{width:24px;height:24px;font-size:13px}
+.chev{flex:0 0 auto;width:10px;height:10px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px 0}
+.ff{font-weight:700}.ff.easy{color:var(--good)}.ff.hard{color:var(--warn)}.ff.pain{color:var(--bad)}
+.finb{display:block;width:100%;margin-top:10px;background:var(--acc2);color:var(--acc);font-weight:800;font-size:15px}
+.finb.ready{background:var(--acc);color:var(--onacc)}
+.finb.undo{background:none;color:var(--mut);font-weight:600;font-size:14px;min-height:40px}
 .prev{margin:4px 0 2px;color:var(--mut);font-size:13px}
 .goal{margin:6px 0 10px;font-size:14px;background:var(--bg);border-radius:12px;padding:10px 12px}
 .goal b{display:block;color:var(--acc);margin-top:4px}
@@ -726,7 +738,7 @@ const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-const APP_VER='2026-12-15d';
+const APP_VER='2026-12-15e';
 const inClaude=!!(window.claude&&window.claude.use);
 const inApp=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 /* ---------- installable app (outside Claude only) ---------- */
@@ -790,17 +802,30 @@ function prevOf(name,before){
   }
   return best;
 }
+const exOpen=new Set();
+const exKey=it=>model.date+'|'+it.name;
+function exSummary(it){
+  const S=it.sets.filter(x=>num(x.r)>0);
+  const vol=S.reduce((a,x)=>a+num(x.w)*num(x.r),0);
+  const fc={};for(const x of S)if(x.f)fc[x.f]=(fc[x.f]||0)+1;
+  return {n:S.length,txt:S.map(x=>`${esc(x.w||0)}×${esc(x.r)}`).join(', '),vol:Math.round(vol),fc};
+}
 function itemHTML(it,i){
+  if(it.fin&&!exOpen.has(exKey(it))){
+    const m=exSummary(it);
+    return `<article class="ex fin" data-i="${i}"><button class="exsum" data-act="open" aria-expanded="false" aria-label="${esc(it.name)} 완료, ${m.n}세트. 눌러서 자세히 보기"><span class="fck" aria-hidden="true">✓</span><span class="exm"><b>${esc(it.name)}</b><small class="num">${m.n}세트 · ${m.txt||'기록 없음'}</small>${m.vol?`<small class="num">볼륨 ${m.vol.toLocaleString()}kg${Object.keys(m.fc).length?' · '+Object.entries(m.fc).map(([k,v])=>`<span class="ff ${k}">${SF[k]} ${v}</span>`).join(' '):''}</small>`:''}</span><span class="chev" aria-hidden="true"></span></button></article>`;
+  }
   const p=prevOf(it.name,model.date);
   const ps=p?p.sets.filter(s=>s.w!==''||s.r!=='').map(s=>esc(s.w||0)+'×'+esc(s.r||0)).join(', '):'';
   return `<article class="ex" data-i="${i}">
-<header><h3>${esc(it.name)}</h3><button class="ic" data-act="del-ex" aria-label="${esc(it.name)} 삭제">×</button></header>
+<header><h3>${it.fin?'<span class="fck sm" aria-hidden="true">✓</span>':''}${esc(it.name)}</h3><div class="hbtn">${it.fin?`<button class="fold" data-act="fold" aria-expanded="true">접기</button>`:''}<button class="ic" data-act="del-ex" aria-label="${esc(it.name)} 삭제">×</button></div></header>
 ${p?`<p class="prev num">지난번 ${fmtD(p.date)} (${dayDiff(p.date,model.date)}일 만) · ${ps||'기록 없음'}</p>`:'<p class="prev">처음 하는 운동 · 목표 '+rule(it.name).lo+'~'+rule(it.name).hi+'회 무게로 시작</p>'}
 ${(g=>g?`<div class="goal ${g.st}"><div><span class="badge">${GLAB[g.st]}</span><b class="num">${g.st==='ready'&&g.up?'올려도 돼요 · '+wr(g.up)+' (아니면 '+wr(g.keep)+' 유지)':'다음 목표 '+wr(g.keep)}</b><small>${esc(g.why)}</small></div><div class="gb"><button data-act="goal" data-k="keep">${g.up&&g.st!=='progress'?'유지로 채우기':'목표대로 채우기'}</button>${g.up?`<button data-act="goal" data-k="up" class="${g.st==='ready'?'hot':''}">${wr(g.up)} 증량</button>`:''}</div></div>`:'')(nextGoal(it.name,model.date))}
 <div class="sh"><span style="text-align:center">세트</span><span style="text-align:center">kg</span><span style="text-align:center">회</span><span></span><span style="text-align:center">느낌</span><span></span></div>
 ${(L=>it.sets.map((s,j)=>`<div class="set${s.done?' done':''}" data-s="${j}"><span class="n num">${j+1}</span><input class="num" inputmode="decimal" data-f="w" value="${esc(s.w)}" aria-label="${j+1}세트 무게"><input class="num" inputmode="numeric" data-f="r" value="${esc(s.r)}" aria-label="${j+1}세트 횟수"><button class="ck" data-act="done" aria-label="${j+1}세트 완료" aria-pressed="${!!s.done}">✓</button><button class="sf ${s.f||''}" data-act="sfeel" aria-label="${j+1}세트 느낌: ${s.f?SF[s.f]:'선택 안 함'}">${s.f?SF[s.f]:'느낌'}</button><button class="ic" data-act="del-set" aria-label="${j+1}세트 삭제">−</button></div>${j===L?nsaHTML(it,j):''}`).join(''))(it.sets.reduce((a,s,j)=>s.f&&num(s.r)>0?j:a,-1))}
 <div class="fbw">${fbHTML(it)}</div>
 <div class="row"><button class="add" data-act="add-set">+ 세트</button><input class="note" data-f="note" placeholder="메모 (예: 치팅 20회)" value="${esc(it.note)}" aria-label="메모"></div>
+${it.fin?`<button class="finb undo" data-act="fin">완료 취소</button>`:`<button class="finb${it.sets.length&&it.sets.every(x=>x.done)?' ready':''}" data-act="fin">✓ 이 운동 완료</button>`}
 </article>`;
 }
 let cmpSel={},cmpOpen=false;
@@ -882,6 +907,16 @@ $('#list').addEventListener('click',e=>{
   }
   if(act==='goal'){const g=nextGoal(it.name,model.date);const x=g&&(b.dataset.k==='up'&&g.up?g.up:g.keep);if(x){for(const s of it.sets){s.w=String(x.w);s.r=String(x.r)}renderLog();queueSave();if(b.dataset.k==='up')toast('증량! 자세가 무너지면 바로 이전 무게로')}return}
   if(act==='feel'){it.feel=it.feel===b.dataset.v?'':b.dataset.v;for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x.dataset.v===it.feel);queueSave();return}
+  if(act==='open'){exOpen.add(exKey(it));const y=scrollY;renderLog();scrollTo(0,y);return}
+  if(act==='fold'){exOpen.delete(exKey(it));const y=scrollY;renderLog();scrollTo(0,y);const el=document.querySelector(`.ex[data-i="${i}"]`);if(el&&el.getBoundingClientRect().top<0)el.scrollIntoView({block:'start'});return}
+  if(act==='fin'){
+    it.fin=!it.fin;exOpen.delete(exKey(it));
+    const y=scrollY;renderLog();queueSave();
+    const el=document.querySelector(`.ex[data-i="${i}"]`);
+    if(it.fin){if(el&&el.getBoundingClientRect().top<0)el.scrollIntoView({block:'start'});else scrollTo(0,y);toast(it.name+' 완료! 눌러서 다시 볼 수 있어요')}
+    else scrollTo(0,y);
+    return;
+  }
   if(act==='del-ex'){model.items.splice(i,1);renderLog();queueSave();return}
   if(act==='nsa'){
     const j=+b.closest('.nsa').dataset.s,a=nsa(it,j),o=a&&a.O[+b.dataset.o];if(!o)return;
@@ -904,6 +939,7 @@ $('#list').addEventListener('click',e=>{
   if(act==='done'){
     const s=it.sets[j];s.done=!s.done;
     row.classList.toggle('done',s.done);b.setAttribute('aria-pressed',s.done);
+    {const fb=row.closest('.ex').querySelector('.finb:not(.undo)');if(fb)fb.classList.toggle('ready',it.sets.every(x=>x.done))}
     queueSave();
     if(s.done){startTimer();if(!s.f)openSfc(row,j)}
   }
