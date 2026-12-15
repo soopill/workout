@@ -191,6 +191,7 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
   <div id="list"></div>
   <button class="big" id="openPick">+ 운동 추가</button>
   <div id="rev" hidden>
+    <div class="aisw"><label for="revSel">평가할 AI</label><select id="revSel" class="aisel"></select></div>
     <button id="revGo">오늘 운동 평가받기</button>
     <p class="rsub" id="revSub">구성, 세트 수, 볼륨, 강도를 AI가 오늘 기록과 지난 기록을 보고 평가해요</p>
     <div id="revOut" aria-live="polite" hidden></div>
@@ -248,6 +249,14 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
 .pri{margin:0;padding:0;list-style:none}
 .pri li{border-inline-start:4px solid var(--acc);padding:4px 0 4px 12px;margin-bottom:12px;font-size:15px}
 .pri li b{display:block;font-size:16px}
+.aisw{display:flex;align-items:center;gap:8px;margin:6px 0 10px;font-size:13px}
+.aisw label{opacity:.85;flex:none}
+.aisel{min-height:36px;padding:4px 10px;font-size:14px;border-radius:999px;border:0;background:rgb(255 255 255/.16);color:var(--on);width:auto}
+.aisel option{color:#14161c}
+.aioff{display:grid;gap:6px;background:var(--card);border-radius:16px;padding:14px;margin:18px 0 8px;font-size:14px}
+.aioff[hidden]{display:none}
+.aioff b{font-size:16px}.aioff span{color:var(--mut)}
+.aioff button{justify-self:start;background:var(--acc);color:var(--on);font-weight:700;padding:0 16px}
 #ai{background:var(--band);color:var(--on);border-radius:18px;padding:16px;margin:18px 0 8px}
 #ai h2{margin:0 0 4px;font-size:26px}
 #ai .sub{color:var(--on);opacity:.8}
@@ -264,8 +273,10 @@ details{background:var(--card);border-radius:14px;padding:12px 14px;margin:16px 
 summary{font-weight:700;cursor:pointer;min-height:24px}
 </style>
 <section id="p-rec" role="tabpanel" aria-labelledby="t-rec" hidden>
+  <div id="aiOff" class="aioff" hidden><b id="aiOffT">AI 추천이 꺼져 있어요</b><span id="aiOffD">Claude, ChatGPT, Gemini 중 하나를 연결하면 계획 짜기, 평가, 질문 답변을 받을 수 있어요.</span><button id="aiOnBtn">AI 연결하기</button></div>
   <div id="ai" hidden>
     <h2 id="aiTitle">AI에게 물어보기</h2>
+    <div class="aisw"><label for="aiSel">사용 중인 AI</label><select id="aiSel" class="aisel"></select></div>
     <p class="sub">최근 6주 기록과 지금 몸 상태를 보내서 계획을 받아요</p>
     <div class="chips" id="aiPre">
       <button type="button">다음 운동 날 뭘 얼마나 할지 짜줘</button>
@@ -1123,7 +1134,29 @@ $('#revGo').onclick=async()=>{
     out.textContent=(e&&e.text)||'';$('#revMeta').textContent=aiErr(e);
   }finally{go.disabled=false}
 };
+function renderAiSel(){
+  const v=aiOn?(inClaude?'claude':aiProv):'off';
+  const opts=inClaude?[['claude','Claude (내 계정)']]:Object.keys(PROV).map(p=>[p,PROV[p].n+(keyOf(p)?'':' · 키 넣기')]);
+  const h=[...opts,['off','AI 끄기']].map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${esc(l)}</option>`).join('');
+  for(const id of ['aiSel','revSel'])$('#'+id).innerHTML=h;
+  const off=$('#aiOff');off.hidden=aiReady();
+  if(!aiReady()){
+    if(aiOn&&!inClaude){$('#aiOffT').textContent=PROV[aiProv].n+' 키가 필요해요';$('#aiOffD').textContent=`${PROV[aiProv].co} API 키를 넣으면 바로 쓸 수 있어요. 다른 AI로 바꾸려면 설정에서 고르면 돼요.`;$('#aiOnBtn').textContent='키 넣기'}
+    else if(aiOn&&inClaude){$('#aiOffT').textContent='Claude에 연결하는 중이에요';$('#aiOffD').textContent='잠시 뒤에도 안 되면 페이지를 새로고침해 주세요.';$('#aiOnBtn').textContent='설정 열기'}
+    else{$('#aiOffT').textContent='AI 추천이 꺼져 있어요';$('#aiOffD').textContent=inClaude?'켜면 지금 쓰는 Claude 계정으로 계획 짜기, 평가, 질문 답변을 받을 수 있어요.':'Claude, ChatGPT, Gemini 중 하나를 연결하면 계획 짜기, 평가, 질문 답변을 받을 수 있어요.';$('#aiOnBtn').textContent='AI 연결하기'}
+  }
+}
+function setAI(v){
+  if(v==='off'){aiOn=false;ls.set('wlog.ai',false)}
+  else{aiOn=true;ls.set('wlog.ai',true);if(!inClaude){aiProv=v;ls.set('wlog.aiProv',v)}}
+  showAI();
+  if(aiOn&&!inClaude&&!keyOf(aiProv)){openSet();setTimeout(()=>{const k=$('#keyIn');k.scrollIntoView({block:'center'});k.focus()},80)}
+  else toast(aiOn?aiName()+'(으)로 바꿨어요':'AI를 껐어요');
+}
+for(const id of ['aiSel','revSel'])$('#'+id).onchange=e=>setAI(e.target.value);
+$('#aiOnBtn').onclick=()=>{if(!aiOn){setAI(inClaude?'claude':aiProv);return}openSet();if(!inClaude)setTimeout(()=>{const k=$('#keyIn');k.scrollIntoView({block:'center'});k.focus()},80)};
 async function showAI(){
+  renderAiSel();
   $('#aiTitle').textContent=aiName()+'에게 물어보기';$('#revSub').textContent=`구성, 세트 수, 볼륨, 강도를 ${aiName()}가 오늘 기록과 지난 기록을 보고 평가해요`;
   renderRev();
   $('#ai').hidden=!aiReady();
