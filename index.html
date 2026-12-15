@@ -50,7 +50,6 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
       <button role="tab" id="t-rec" data-tab="rec" aria-selected="false">추천</button>
       <button role="tab" id="t-graph" data-tab="graph" aria-selected="false">그래프</button>
       <button role="tab" id="t-body" data-tab="body" aria-selected="false">몸</button>
-      <button role="tab" id="t-diet" data-tab="diet" aria-selected="false">식단</button>
     </nav>
   </div>
 </header>
@@ -468,25 +467,6 @@ summary{font-weight:700;cursor:pointer;min-height:24px}
   <ul class="blist" id="bList"></ul>
 </section>
 
-<section id="p-diet" role="tabpanel" aria-labelledby="t-diet" hidden>
-  <div class="dnav"><button id="dPrev" aria-label="이전 날">‹</button><input id="dD" type="date" aria-label="날짜"><button id="dNext" aria-label="다음 날">›</button></div>
-  <div class="bform">
-    <p class="s2" style="margin-top:0">먹은 걸 편하게 적어 주세요. 양까지 적으면 더 정확해요. 예: 현미밥 한 공기, 닭가슴살 1팩(100g), 김치 조금</p>
-    <label class="dm"><span>아침</span><textarea id="dm_b" rows="2" placeholder="예: 바나나 1개, 우유 1컵"></textarea></label>
-    <label class="dm"><span>점심</span><textarea id="dm_l" rows="2" placeholder="예: 제육볶음 정식, 공깃밥 1개"></textarea></label>
-    <label class="dm"><span>저녁</span><textarea id="dm_d" rows="2" placeholder="예: 닭가슴살 샐러드, 고구마 1개"></textarea></label>
-    <label class="dm"><span>간식·음료</span><textarea id="dm_s" rows="2" placeholder="예: 프로틴 1스쿱, 아이스 아메리카노, 맥주 1캔"></textarea></label>
-    <details id="dSupBox"><summary>평소 먹는 영양제</summary>
-      <p class="s2">적어 두면 이미 먹는 건 다시 추천하지 않아요. 한 번만 적으면 계속 기억해요.</p>
-      <input id="dSup" type="text" placeholder="예: 크레아틴 5g, 종합비타민">
-    </details>
-    <div class="drow"><button class="bsave" id="dGo">AI로 분석하기</button><span class="s2" id="dSaved"></span></div>
-  </div>
-  <div id="dOut" aria-live="polite"></div>
-  <h2>최근 7일</h2>
-  <ul class="blist" id="dWeek"></ul>
-</section>
-
 <section id="p-graph" role="tabpanel" aria-labelledby="t-graph" hidden>
   <div class="gctl">
     <select id="gEx" aria-label="운동 선택"></select>
@@ -524,35 +504,6 @@ summary{font-weight:700;cursor:pointer;min-height:24px}
 .timer button[aria-pressed=true]{background:#fff;color:#14161c}
 .timer .sp{flex:1 1 0}
 .s2{color:var(--mut);font-size:14px;margin:6px 0 12px}
-.dnav{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;margin:14px 0 12px}
-.dnav button{font-size:22px;padding:0}.dnav input{text-align:center;font-weight:700;width:100%}
-.dm{display:grid;gap:4px;margin:0 0 10px;font-weight:700;font-size:14px}
-.dm textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:52px;font:inherit;font-weight:400;font-size:15px;line-height:1.45;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-#dSupBox{margin:2px 0 10px}#dSupBox summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center}#dSup{width:100%;box-sizing:border-box}
-.drow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.drow .bsave{flex:0 0 auto;margin:0}
-.dres{background:var(--card);border-radius:16px;padding:16px;margin-top:14px}
-.dres h3{margin:0 0 4px;font-size:17px}
-.dtop{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
-.dtop>div{background:var(--bg);border-radius:12px;padding:10px 12px}.dtop small{display:block;color:var(--mut);font-size:12px}.dtop b{font-size:26px;font-family:Anton,"Black Han Sans",sans-serif;font-weight:400;letter-spacing:.3px}.dtop em{display:block;font-style:normal;font-size:12px;color:var(--mut)}
-.mac{display:grid;gap:8px;margin:12px 0}
-.mac>div{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:8px;font-size:13px}
-.mac .bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;position:relative}
-.mac .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--c)}
-.mac .v{text-align:right;color:var(--mut);white-space:nowrap}.mac .v b{color:var(--ink)}
-.dsec{margin-top:14px}.dsec h4{margin:0 0 6px;font-size:15px}
-.dsec ul{margin:0;padding-left:18px}.dsec li{margin:4px 0;line-height:1.45}
-.dsec li small{color:var(--mut);font-size:13px}
-details.dsec summary{cursor:pointer;min-height:40px;display:flex;align-items:center}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.chips span{background:var(--warnbg);color:var(--warn);font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px}
-.chips.ok span{background:var(--goodbg);color:var(--good)}
-.dmeal{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.dmeal:last-child{border:0}.dmeal span{color:var(--mut);flex:1;min-width:0}
-.dscore{display:inline-block;background:var(--acc);color:var(--onacc);font-weight:800;border-radius:999px;padding:2px 10px;font-size:13px;margin-left:6px;vertical-align:2px}
-.dwarn{font-size:12px;color:var(--mut);margin:12px 0 0;line-height:1.5}
-.dstale{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
-#dWeek li{display:block;padding:0}
-#dWeek li .dwk{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;background:none;color:var(--ink);padding:0 12px;min-height:46px;font:inherit;font-size:14px;text-align:left;border-radius:12px}
-#dWeek li .dwk[aria-current]{box-shadow:inset 0 0 0 2px var(--acc)}
-
 .rgb{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:10px}
 .rgbtop{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .rgbtop i{width:34px;height:34px;border-radius:10px;background:var(--c,#4a74ff);box-shadow:inset 0 0 0 2px rgb(127 127 127/.25)}
@@ -1564,7 +1515,7 @@ async function apiAsk(prompt,signal){
   if(!m){try{m=pickModel(p,await listModels(p,k));if(m)ls.set('wlog.model_'+p,m)}catch(e){throw e}}
   if(!m)throw {code:'bad_model'};
   let url,headers={'content-type':'application/json'},body,get;
-  if(p==='claude'){url='https://api.anthropic.com/v1/messages';Object.assign(headers,{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'});body={model:m,max_tokens:3000,messages:[{role:'user',content:prompt}]};get=j=>(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('')}
+  if(p==='claude'){url='https://api.anthropic.com/v1/messages';Object.assign(headers,{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'});body={model:m,max_tokens:1500,messages:[{role:'user',content:prompt}]};get=j=>(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('')}
   else if(p==='openai'){url='https://api.openai.com/v1/chat/completions';headers.authorization='Bearer '+k;body={model:m,messages:[{role:'user',content:prompt}]};get=j=>(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||''}
   else{url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent';headers['x-goog-api-key']=k;body={contents:[{role:'user',parts:[{text:prompt}]}]};get=j=>((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('')}
   let res;
@@ -1674,144 +1625,9 @@ async function initAI(){
   showAI();
 }
 
-/* ---------- diet (식단) ---------- */
-const D=new Map();for(const e of ls.get('wlog.diet',[]))if(e&&e.date)D.set('d'+e.date,e);
-let dprof=ls.get('wlog.dietProf',{supps:''});
-let DP=()=>'data/users/'+uid+'/lists/diet';
-const saveDietLocal=()=>ls.set('wlog.diet',[...D.values()]);
-const MEALS=[['b','아침'],['l','점심'],['d','저녁'],['s','간식·음료']];
-let dcur=ymd(new Date()),dAb=null,dTimer=0;
-const mealsSig=m=>MEALS.map(([k])=>((m&&m[k])||'').trim()).join('|');
-function dGet(d){return D.get('d'+d)||{date:d,meals:{},res:null}}
-function dPut(e){e.updated=Date.now();D.set('d'+e.date,e);saveDietLocal();if(db){db.doc(DP()+'/d'+e.date).set(e).catch(()=>{})}}
-function dLoad(){
-  $('#dD').value=dcur;const e=dGet(dcur);
-  for(const [k] of MEALS)$('#dm_'+k).value=(e.meals&&e.meals[k])||'';
-  $('#dSup').value=dprof.supps||'';$('#dSaved').textContent='';
-  renderDietRes();renderDietWeek();
-}
-function dSaveNow(){
-  clearTimeout(dTimer);
-  const e=dGet(dcur),meals={};for(const [k] of MEALS){const v=$('#dm_'+k).value.trim();if(v)meals[k]=v}
-  if(JSON.stringify(meals)===JSON.stringify(e.meals||{}))return;
-  e.meals=meals;dPut(e);$('#dSaved').textContent='저장됨';renderDietRes();renderDietWeek();
-}
-for(const [k] of MEALS)$('#dm_'+k).addEventListener('input',()=>{$('#dSaved').textContent='';clearTimeout(dTimer);dTimer=setTimeout(dSaveNow,700)});
-$('#dSup').addEventListener('change',()=>{dprof={supps:$('#dSup').value.trim(),at:Date.now()};ls.set('wlog.dietProf',dprof);if(db)db.doc(mdoc('dietProf')).set(dprof).catch(()=>{})});
-const dShift=n=>{dSaveNow();const x=parse(dcur);x.setDate(x.getDate()+n);dcur=ymd(x);dLoad()};
-$('#dPrev').onclick=()=>dShift(-1);$('#dNext').onclick=()=>dShift(1);
-$('#dD').onchange=()=>{if(!$('#dD').value)return;dSaveNow();dcur=$('#dD').value;dLoad()};
-
-function dietPrompt(e){
-  const k=kcalInfo(),wk=allW().find(x=>x.date===e.date);
-  const wtxt=wk&&wk.items.length?wk.items.map(it=>it.name+' '+it.sets.filter(x=>num(x.r)>0).length+'세트').join(', '):'운동 기록 없음(쉬는 날일 수 있음)';
-  const meals=MEALS.filter(([m])=>e.meals[m]).map(([m,n])=>`- ${n}: ${e.meals[m]}`).join('\n');
-  return `너는 근성장을 돕는 스포츠 영양 코치야. 아래는 이 사람이 ${fmtD(e.date)}에 먹은 음식이야. 칼로리와 영양소를 추정하고 평가해 줘.
-
-[사람 정보] ${bodyPromptLine()}
-[목표] ${k?`${({bulk:'근성장(린벌크)',keep:'유지',cut:'체지방 감량'})[k.goal]} · 하루 권장 ${k.target}kcal, 단백질 ${k.pro}g, 탄수화물 ${k.carb}g, 지방 ${k.fat}g · 오늘 소비 추정 ${k.today}kcal`:'몸 정보가 없어서 권장량을 모름. 20~30대 성인 근성장 기준으로 가정하고, 가정했다고 summary에 밝혀'}
-[이날 운동] ${wtxt}
-[평소 먹는 영양제] ${dprof.supps||'없음 또는 모름'}
-
-[먹은 음식]
-${meals}
-
-아래 형식의 JSON 하나만 출력해. 앞뒤 설명이나 코드블록 표시는 붙이지 마. 숫자 칸에는 숫자만 넣어.
-{
- "meals":[{"meal":"아침","kcal":0,"items":"음식별 추정 한 줄 (예: 현미밥 210g 320kcal, 닭가슴살 100g 110kcal)"}],
- "total":{"kcal":0,"protein":0,"carb":0,"fat":0,"fiber":0,"sodium":0,"sugar":0},
- "score":7,
- "summary":"이 식단이 이 사람 목표에 어땠는지 2~3문장",
- "good":["잘한 점 1~2개"],
- "lack":[{"name":"부족한 영양소","why":"얼마나, 왜 부족한지 숫자로"}],
- "excess":[{"name":"많았던 것","why":"이유"}],
- "fill":["음식으로 채우는 구체적 방법 2~4개 (예: 저녁에 계란 2개 추가 → 단백질 +12g)"],
- "supps":[{"name":"영양제","why":"이 사람에게 필요한 이유","how":"보통 먹는 양과 시점"}],
- "assume":"양이 안 적힌 음식을 어떻게 가정했는지 한 줄"
-}
-(protein·carb·fat·fiber·sugar는 g, sodium은 mg, score는 1~10 정수)
-
-규칙:
-- 한국 음식 1인분 기준으로 현실적으로 추정해. 양이 없으면 보통 1인분으로 가정해.
-- 근성장에는 단백질(체중 1kg당 1.6~2.2g), 충분한 총 칼로리, 탄수화물이 중요해. 운동한 날은 탄수화물과 단백질을 더 중요하게 봐.
-- 비타민·미네랄(비타민D, 칼슘, 마그네슘, 철, 아연, 오메가3, 식이섬유 등)은 이 식단에서 실제로 부족해 보일 때만 lack에 넣어.
-- 영양제는 근거가 확실한 것(단백질 보충제, 크레아틴, 비타민D, 오메가3, 마그네슘, 종합비타민 등) 중에서 이 식단에 실제로 필요한 것만 0~3개. 이미 먹는 건 빼. 음식으로 쉽게 채울 수 있으면 음식을 먼저 권해.
-- 질병 치료 효과는 말하지 마.
-- 한국어 존댓말로 솔직하게. 칭찬만 하지 말고 부족한 점도 말해.`;
-}
-function parseDiet(t){
-  t=String(t||'').replace(/```(json)?/g,'');
-  const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return null;
-  try{const j=JSON.parse(t.slice(a,b+1));return j&&j.total?j:null}catch(e){return null}
-}
-$('#dGo').onclick=async()=>{
-  dSaveNow();const e=dGet(dcur);
-  if(!e.meals||!Object.keys(e.meals).length){toast('먹은 음식을 먼저 적어 주세요');$('#dm_b').focus();return}
-  if(!aiReady()){$('#dOut').innerHTML=`<div class="dres"><h3>AI가 꺼져 있어요</h3><p class="s2">칼로리와 영양 분석은 AI가 해요. 설정에서 AI를 켜고 키를 넣으면 바로 쓸 수 있어요. 적은 식단은 그대로 저장돼 있어요.</p><button id="dSet" class="bsave">설정 열기</button></div>`;$('#dSet').onclick=()=>openSet();return}
-  if(dAb)dAb.abort();dAb=new AbortController();const my=dAb,day=dcur;
-  $('#dGo').disabled=true;$('#dGo').textContent='분석 중…';
-  $('#dOut').innerHTML=`<div class="dres"><h3>분석 중이에요</h3><p class="s2">음식별 칼로리와 영양소를 계산하고 있어요. 10~20초쯤 걸려요.</p></div>`;
-  try{
-    let j=parseDiet(await callAI(dietPrompt(e),null,my.signal));
-    if(!j&&my===dAb)j=parseDiet(await callAI(dietPrompt(e)+'\n\n중요: 올바른 JSON 하나만 출력해.',null,my.signal));
-    if(my!==dAb)return;
-    if(!j)throw {code:'parse'};
-    const c=dGet(day);c.res=j;c.sig=mealsSig(c.meals);c.resAt=Date.now();dPut(c);
-    if(day===dcur){renderDietRes();renderDietWeek()}
-  }catch(err){
-    if(err&&err.name==='AbortError')return;
-    if(day===dcur)$('#dOut').innerHTML=`<div class="dres"><h3>분석하지 못했어요</h3><p class="s2">${err&&err.code==='parse'?'AI 답을 읽지 못했어요. 한 번 더 눌러 주세요.':aiErr(err)}</p></div>`;
-  }finally{if(my===dAb){dAb=null;$('#dGo').disabled=false;$('#dGo').textContent='AI로 분석하기'}}
-};
-const nz=v=>Math.round(num(v));
-function macRow(name,v,goal,c,unit){
-  unit=unit||'g';const pct=goal?Math.min(100,v/goal*100):0;
-  return `<div><span>${name}</span><div class="bar" role="img" aria-label="${name} ${v}${unit}${goal?', 목표 '+goal+unit:''}"><i style="width:${goal?pct:0}%;--c:${c}"></i></div><span class="v num"><b>${v.toLocaleString()}</b>${goal?' / '+goal.toLocaleString():''}${unit}</span></div>`;
-}
-function renderDietRes(){
-  const e=dGet(dcur),j=e.res,box=$('#dOut');
-  if(!j){box.innerHTML=e.meals&&Object.keys(e.meals).length?`<p class="s2" style="margin-top:12px">"AI로 분석하기"를 누르면 칼로리, 영양소, 부족한 점, 채우는 방법을 알려 줘요.</p>`:'';return}
-  const k=kcalInfo(),T=j.total||{},kc=nz(T.kcal),stale=e.sig&&e.sig!==mealsSig(e.meals),diff=k?kc-k.target:0;
-  const L=a=>(Array.isArray(a)?a:[]).filter(Boolean);
-  const li=(a,f)=>L(a).map(f).join('');
-  const na=nz(T.sodium);
-  box.innerHTML=`<div class="dres">
-<h3>식단 평가<span class="dscore num">${nz(j.score)}/10</span></h3>
-${stale?'<div class="dstale">분석한 뒤에 식단을 고쳤어요. 다시 분석하면 바뀐 내용이 반영돼요.</div>':''}
-<div class="dtop">
-<div><small>먹은 칼로리 (추정)</small><b class="num">${kc.toLocaleString()}</b><em>kcal</em></div>
-<div><small>권장 섭취</small><b class="num">${k?k.target.toLocaleString():'-'}</b><em>${k?(Math.abs(diff)<=150?'거의 맞게 먹었어요':diff>0?diff.toLocaleString()+'kcal 더 먹었어요':Math.abs(diff).toLocaleString()+'kcal 덜 먹었어요'):'몸 탭에 내 정보를 넣으면 비교해 줘요'}</em></div>
-</div>
-<div class="mac">
-${macRow('단백질',nz(T.protein),k&&k.pro,'#7ed69a')}
-${macRow('탄수화물',nz(T.carb),k&&k.carb,'#ffd166')}
-${macRow('지방',nz(T.fat),k&&k.fat,'#ff8a80')}
-${T.fiber!=null?macRow('식이섬유',nz(T.fiber),25,'#8fb3ff'):''}
-${T.sodium!=null?`<div><span>나트륨</span><div class="bar" role="img" aria-label="나트륨 ${na}mg, 권장 2000mg 이하"><i style="width:${Math.min(100,na/2000*100)}%;--c:${na>2000?'var(--bad)':'#b9a3ff'}"></i></div><span class="v num"><b>${na.toLocaleString()}</b> / 2,000mg</span></div>`:''}
-</div>
-<p style="margin:8px 0 0;line-height:1.55">${esc(j.summary||'')}</p>
-${L(j.good).length?`<div class="dsec"><h4>잘한 점</h4><ul>${li(j.good,x=>`<li>${esc(x)}</li>`)}</ul></div>`:''}
-<div class="dsec"><h4>부족했던 것</h4>${L(j.lack).length?`<div class="chips">${li(j.lack,x=>`<span>${esc(x.name||'')}</span>`)}</div><ul>${li(j.lack,x=>`<li><b>${esc(x.name||'')}</b> <small>${esc(x.why||'')}</small></li>`)}</ul>`:'<div class="chips ok"><span>크게 부족한 건 없어요</span></div>'}</div>
-${L(j.excess).length?`<div class="dsec"><h4>많았던 것</h4><ul>${li(j.excess,x=>`<li><b>${esc(x.name||'')}</b> <small>${esc(x.why||'')}</small></li>`)}</ul></div>`:''}
-${L(j.fill).length?`<div class="dsec"><h4>이렇게 채워 보세요</h4><ul>${li(j.fill,x=>`<li>${esc(x)}</li>`)}</ul></div>`:''}
-${L(j.supps).length?`<div class="dsec"><h4>영양제로 보충한다면</h4><ul>${li(j.supps,x=>`<li><b>${esc(x.name||'')}</b> <small>${esc(x.why||'')}${x.how?' · '+esc(x.how):''}</small></li>`)}</ul></div>`:''}
-${L(j.meals).length?`<details class="dsec"><summary><b>끼니별 칼로리 보기</b></summary>${li(j.meals,x=>`<div class="dmeal"><span><b style="color:var(--ink)">${esc(x.meal||'')}</b> · ${esc(x.items||'')}</span><b class="num">${nz(x.kcal)}kcal</b></div>`)}</details>`:''}
-<p class="dwarn">${j.assume?esc(j.assume)+' ':''}AI가 글만 보고 추정한 값이라 실제와 10~30% 차이 날 수 있어요. 영양제는 일반적인 참고용이에요. 먹는 약이 있거나 질환이 있으면 약사나 의사와 먼저 상의하세요.</p>
-</div>`;
-}
-function renderDietWeek(){
-  const k=kcalInfo(),out=[],t0=parse(ymd(new Date()));
-  for(let i=0;i<7;i++){const x=new Date(t0);x.setDate(x.getDate()-i);const d=ymd(x),e=D.get('d'+d);
-    const has=e&&e.meals&&Object.keys(e.meals).length,r=e&&e.res&&e.res.total;
-    out.push(`<li><button class="dwk" data-d="${d}"${d===dcur?' aria-current="date"':''}><span>${fmtD(d)}</span><span class="num" style="color:${r?'var(--ink)':'var(--mut)'}">${r?`${nz(r.kcal).toLocaleString()}kcal · 단백질 ${nz(r.protein)}g${k?(nz(r.protein)>=k.pro*0.9?' 충분':' 부족'):''}`:has?'분석 전':'기록 없음'}</span></button></li>`)}
-  $('#dWeek').innerHTML=out.join('');
-}
-$('#dWeek').onclick=ev=>{const b=ev.target.closest('[data-d]');if(!b)return;dSaveNow();dcur=b.dataset.d;dLoad();window.scrollTo(0,0)};
-
 /* ---------- tabs ---------- */
 function tab(t){
   if(t==='body')setTimeout(renderBody,0);
-  if(t==='diet')setTimeout(dLoad,0);else if(!$('#p-diet').hidden)dSaveNow();
   for(const b of document.querySelectorAll('nav button')){const on=b.dataset.tab===t;b.setAttribute('aria-selected',on);$('#p-'+b.dataset.tab).hidden=!on}
   $('#timer').hidden=t!=='log';
   if(t==='cal'){const d=parse(cur);calY=d.getFullYear();calM=d.getMonth();renderCal()}
@@ -1879,16 +1695,6 @@ async function connect(){
   try{const r=await db.doc(mdoc('profile')).get();if(r.exists){const v=r.data();if(!prof||(v.at||0)>(prof.at||0))setProf(v,false)}if(prof)await db.doc(mdoc('profile')).set(prof)}catch(e){}
   try{const r=await db.doc(mdoc('bodyProf')).get();if(r.exists){const v=r.data();if((v.at||0)>(bp.at||0)){bp=v;ls.set('wlog.bodyProf',bp)}}if(bp.at)await db.doc(mdoc('bodyProf')).set(bp)}catch(e){}
   try{const r=await db.doc(mdoc('design')).get();if(r.exists){const v=r.data();if((v.at||0)>(dz.at||0)){dz={...DZDEF,...v};if(dz.mode!=='light')dz.mode='dark';if(dz.acc!=='custom')dz.acc='blue';ls.set('wlog.design',dz);applyDesign()}}else if(dz.at)await db.doc(mdoc('design')).set(dz)}catch(e){}
-  try{const r=await db.doc(mdoc('dietProf')).get();if(r.exists){const v=r.data();if((v.at||0)>(dprof.at||0)){dprof=v;ls.set('wlog.dietProf',dprof)}}else if(dprof.at)await db.doc(mdoc('dietProf')).set(dprof)}catch(e){}
-  let dfirst=true;
-  dunsub=db.collection(DP()).onSnapshot(async snap=>{
-    if(!db||(snap.metadata&&snap.metadata.fromCache))return;
-    const remote=new Map();for(const d of snap.docs){const v=d.data();if(v&&v.date)remote.set('d'+v.date,v)}
-    let ch=false;for(const [id,v] of remote){const l=D.get(id);if(!l||(v.updated||0)>(l.updated||0)){D.set(id,clone(v));ch=true}}
-    if(ch)saveDietLocal();
-    if(dfirst){dfirst=false;for(const [id,l] of D){const r=remote.get(id);if(!r||(l.updated||0)>(r.updated||0)){try{await db.doc(DP()+'/'+id).set(l)}catch(e){}}}}
-    if(ch&&!$('#p-diet').hidden){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('#p-diet textarea')))dLoad()}
-  },()=>{});
   let bfirst=true;
   bunsub=db.collection(BP()).onSnapshot(async snap=>{
     if(!db||(snap.metadata&&snap.metadata.fromCache))return;
@@ -1912,8 +1718,8 @@ async function connect(){
     renderSide();status(stLabel());
   },err=>{status('동기화 실패 · 이 기기엔 저장돼요')});
 }
-let bunsub=null,dunsub=null;
-function disconnect(){try{typeof unsub==='function'&&unsub()}catch(e){}try{typeof bunsub==='function'&&bunsub()}catch(e){}try{typeof dunsub==='function'&&dunsub()}catch(e){}bunsub=null;dunsub=null;unsub=null;db=null;status(stLabel())}
+let bunsub=null;
+function disconnect(){try{typeof unsub==='function'&&unsub()}catch(e){}try{typeof bunsub==='function'&&bunsub()}catch(e){}bunsub=null;unsub=null;db=null;status(stLabel())}
 
 /* ---------- profile ---------- */
 function setProf(v,save){
@@ -1979,7 +1785,7 @@ $('#instGo').onclick=async()=>{if(!installEvt)return toast('브라우저 메뉴�
 /* backup */
 let dl=null;
 $('#bkOut').onclick=async()=>{
-  const data=JSON.stringify({app:'wlog',v:1,at:Date.now(),workouts:[...W.values()],custom,profile:prof,body:[...B.values()],bodyProf:bp,diet:[...D.values()],dietProf:dprof},null,1);
+  const data=JSON.stringify({app:'wlog',v:1,at:Date.now(),workouts:[...W.values()],custom,profile:prof,body:[...B.values()],bodyProf:bp},null,1);
   const filename='workout-backup-'+ymd(new Date())+'.json';
   if(inClaude){
     try{dl=dl||await claude.use('downloads')}catch(e){}
@@ -2005,8 +1811,6 @@ $('#bkIn').onchange=async e=>{
   await flush();let n=0;
   for(const v of j.workouts){if(!v||typeof v.date!=='string'||!Array.isArray(v.items))continue;const id='w'+v.date,l=W.get(id);if(!l||(v.updated||0)>(l.updated||0)){W.set(id,v);n++;if(db){try{await db.doc(wdoc(id)).set(v)}catch(err){}}}}
   if(Array.isArray(j.body)){for(const v of j.body){if(!v||typeof v.date!=='string')continue;const id='b'+v.date,l=B.get(id);if(!l||(v.updated||0)>(l.updated||0)){B.set(id,v);if(db){try{await db.doc(BP()+'/'+id).set(v)}catch(err){}}}}saveBodyLocal()}
-  if(Array.isArray(j.diet)){for(const v of j.diet){if(!v||typeof v.date!=='string')continue;const id='d'+v.date,l=D.get(id);if(!l||(v.updated||0)>(l.updated||0)){D.set(id,v);if(db){try{await db.doc(DP()+'/'+id).set(v)}catch(err){}}}}saveDietLocal()}
-  if(j.dietProf&&typeof j.dietProf==='object'&&(j.dietProf.at||0)>(dprof.at||0)){dprof=j.dietProf;ls.set('wlog.dietProf',dprof)}
   if(j.bodyProf&&j.bodyProf.h&&!bp.h){bp=j.bodyProf;ls.set('wlog.bodyProf',bp)}
   if(Array.isArray(j.custom)){custom=[...new Set([...custom,...j.custom.filter(x=>typeof x==='string')])];ls.set('wlog.custom',custom);if(db){try{await db.doc(mdoc('custom')).set({names:custom})}catch(err){}}}
   if(j.profile&&j.profile.text&&(!prof||!prof.text))setProf(j.profile,true);
@@ -2050,7 +1854,7 @@ function fbAdapter(fs){
 async function onFbUser(){
   if(fbUser){
     uid=fbUser.uid;
-    P=()=>'users/'+uid+'/workouts';wdoc=id=>P()+'/'+id;mdoc=n=>'users/'+uid+'/meta/'+n;BP=()=>'users/'+uid+'/body';DP=()=>'users/'+uid+'/diet';
+    P=()=>'users/'+uid+'/workouts';wdoc=id=>P()+'/'+id;mdoc=n=>'users/'+uid+'/meta/'+n;BP=()=>'users/'+uid+'/body';
     disconnect();dbApi=fbAdapter(fb.firestore());syncOn=true;
     await flush();connect();
   }else{disconnect();dbApi=null;syncOn=false;uid=null}
