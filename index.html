@@ -192,7 +192,7 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
   <button class="big" id="openPick">+ 운동 추가</button>
   <div id="rev" hidden>
     <button id="revGo">오늘 운동 평가받기</button>
-    <p class="rsub">구성, 세트 수, 볼륨, 강도를 Claude가 오늘 기록과 지난 기록을 보고 평가해요</p>
+    <p class="rsub" id="revSub">구성, 세트 수, 볼륨, 강도를 AI가 오늘 기록과 지난 기록을 보고 평가해요</p>
     <div id="revOut" aria-live="polite" hidden></div>
     <p id="revMeta"></p>
   </div>
@@ -205,7 +205,7 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
 <style>
 .gctl{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:16px 0}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
-.seg[hidden]{display:none}
+.seg[hidden],.seg button[hidden],.opt[hidden]{display:none}
 .seg button{background:var(--card);padding:0 14px;font-size:14px}
 .seg button[aria-pressed=true]{background:var(--acc);color:var(--on)}
 #gHead{margin:4px 0 12px}
@@ -265,7 +265,7 @@ summary{font-weight:700;cursor:pointer;min-height:24px}
 </style>
 <section id="p-rec" role="tabpanel" aria-labelledby="t-rec" hidden>
   <div id="ai" hidden>
-    <h2>Claude에게 물어보기</h2>
+    <h2 id="aiTitle">AI에게 물어보기</h2>
     <p class="sub">최근 6주 기록과 지금 몸 상태를 보내서 계획을 받아요</p>
     <div class="chips" id="aiPre">
       <button type="button">다음 운동 날 뭘 얼마나 할지 짜줘</button>
@@ -373,13 +373,20 @@ summary{font-weight:700;cursor:pointer;min-height:24px}
 
 <div class="sheet" id="onb" hidden>
   <div class="panel" role="dialog" aria-label="시작하기">
-    <h2>어떻게 쓸까요?</h2>
-    <p class="s2">나중에 오른쪽 위 버튼(설정)에서 언제든 바꿀 수 있어요.</p>
-    <div class="opts" id="onbOpts">
-      <button class="opt" data-o="claude"><b>Claude와 연동</b><span id="oDesc"></span></button>
-      <button class="opt" data-o="key" id="oKey"><b>내 API 키로 연동</b><span>Anthropic API 키가 있으면 여기서 바로 Claude 추천을 받아요. 기록은 이 기기에 저장돼요.</span></button>
-      <button class="opt" data-o="local"><b>연동 없이 따로 쓰기</b><span>Claude 없이 이 기기에만 기록해요. 기록, 증량 타이밍, 운동 간격, 그래프는 전부 돼요.</span></button>
+    <h2>시작하기</h2>
+    <p class="s2">두 가지만 골라 주세요. 나중에 오른쪽 위 버튼(설정)에서 언제든 바꿀 수 있어요.</p>
+    <h3 class="h3">1. 기록 저장</h3>
+    <div class="opts" id="onbSave">
+      <button class="opt" data-s="sync"><b id="oSyncT">구글로 로그인</b><span id="oSyncD">웹, 폰, PC에서 같은 기록을 써요.</span></button>
+      <button class="opt" data-s="local"><b>이 기기에만 저장</b><span>로그인 없이 바로 써요. 다른 기기와는 기록이 따로예요.</span></button>
     </div>
+    <h3 class="h3">2. AI 추천 <small style="font:14px 'Noto Sans KR',sans-serif;color:var(--mut)">선택</small></h3>
+    <p class="s2">AI가 기록을 보고 계획, 평가, 질문 답변을 해 줘요. 없어도 증량 타이밍, 운동 간격 계산은 다 돼요.</p>
+    <div class="seg" id="onbAi" role="group" aria-label="AI 고르기">
+      <button data-p="none">안 씀</button><button data-p="claude">Claude</button><button data-p="openai">ChatGPT</button><button data-p="gemini">Gemini</button>
+    </div>
+    <p class="s2" id="onbAiNote"></p>
+    <button class="big" id="onbGo">시작하기</button>
   </div>
 </div>
 
@@ -413,21 +420,21 @@ summary{font-weight:700;cursor:pointer;min-height:24px}
     <h3 class="h3">백업</h3>
     <p class="s2">기록을 파일로 저장해 두면 기기를 바꾸거나 다른 버전으로 옮길 때 불러올 수 있어요. 불러오면 지금 기록과 합쳐져요.</p>
     <div class="bk"><button id="bkOut">백업 파일 저장</button><label class="bkin" tabindex="0">백업 불러오기<input type="file" id="bkIn" accept=".json,application/json" hidden></label></div>
-    <h3 class="h3">Claude 연결</h3>
+    <h3 class="h3">AI 추천</h3>
     <div class="opts" id="aiOpts">
-      <button class="opt" data-ai="0"><b>연결 안 함</b><span>기록, 증량 타이밍, 운동 간격, 그래프는 그대로 다 돼요. "Claude에게 물어보기"만 빠져요.</span></button>
-      <button class="opt" data-ai="1"><b>Claude 연결</b><span id="aiDesc"></span></button>
+      <button class="opt" data-ai="0"><b>안 씀</b><span>기록, 증량 타이밍, 운동 간격, 그래프는 다 돼요. AI에게 물어보기와 평가받기만 빠져요.</span></button>
+      <button class="opt" data-ai="1"><b>AI 쓰기</b><span id="aiDesc"></span></button>
     </div>
     <div id="keyBox" hidden>
-      <label class="s2" for="keyIn" style="display:block;margin-top:12px">Anthropic API 키 (console.anthropic.com에서 발급)</label>
-      <input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
+      <div class="seg" id="provSeg" role="group" aria-label="AI 고르기" style="margin-top:12px">
+        <button data-p="claude">Claude</button><button data-p="openai">ChatGPT</button><button data-p="gemini">Gemini</button>
+      </div>
+      <label class="s2" for="keyIn" id="keyLab" style="display:block;margin-top:12px"></label>
+      <input id="keyIn" type="password" autocomplete="off" spellcheck="false">
       <label class="s2" for="modelIn" style="display:block;margin-top:8px">모델</label>
-      <select id="modelIn">
-        <option value="claude-haiku-5-5">Haiku 5.5 · 가장 저렴하고 빠름</option>
-        <option value="claude-sonnet-5-5">Sonnet 5.5 · 균형</option>
-        <option value="claude-opus-5-5">Opus 5.5 · 가장 꼼꼼함</option>
-      </select>
-      <p class="s2">키는 이 기기 브라우저에만 저장되고, 추천을 받을 때만 Anthropic으로 직접 보내요. 요금은 키 주인 계정에 쓴 만큼 나가요. 공용 기기에서는 넣지 마세요.</p>
+      <select id="modelIn"></select>
+      <p class="s2" id="modelMsg"></p>
+      <p class="s2" id="keyNote"></p>
     </div>
   </div>
 </div>
@@ -476,7 +483,12 @@ if(!inClaude&&!inApp&&location.protocol.startsWith('http')){
   addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;const b=document.getElementById('instBox');if(b)b.hidden=false});
   addEventListener('appinstalled',()=>{installEvt=null;const b=document.getElementById('instBox');if(b)b.hidden=true});
 }
-let aiOn=ls.get('wlog.ai',inClaude),apiKey=ls.get('wlog.key',''),aiModel=ls.get('wlog.model','claude-haiku-5-5');
+const PROV={claude:{n:'Claude',co:'Anthropic',url:'console.anthropic.com',ph:'sk-ant-...',pref:/haiku/i},openai:{n:'ChatGPT',co:'OpenAI',url:'platform.openai.com/api-keys',ph:'sk-...',pref:/mini/i},gemini:{n:'Gemini',co:'Google AI Studio',url:'aistudio.google.com/apikey',ph:'AIza...',pref:/flash/i}};
+if(ls.get('wlog.key','')&&!ls.get('wlog.key_claude','')){ls.set('wlog.key_claude',ls.get('wlog.key',''));ls.set('wlog.key','')}
+let aiOn=ls.get('wlog.ai',inClaude),aiProv=ls.get('wlog.aiProv','claude');
+if(!PROV[aiProv])aiProv='claude';
+const keyOf=p=>ls.get('wlog.key_'+p,''),modelOf=p=>ls.get('wlog.model_'+p,'');
+const aiName=()=>inClaude?'Claude':PROV[aiProv].n;
 let uid=null,isOwner=false,prof=ls.get('wlog.profile',null);
 let P=()=>'data/users/'+uid,wdoc=id=>P()+'/'+id,mdoc=n=>P()+'/lists/meta/'+n;
 let db=null,dbApi=null,unsub=null,syncOn=ls.get('wlog.sync',null);
@@ -1023,20 +1035,38 @@ async function ask(q){
 }
 $('#aiPre').onclick=e=>{const b=e.target.closest('button');if(b){$('#aiQ').value=b.textContent;ask(b.textContent)}};
 $('#aiGo').onclick=()=>ask($('#aiQ').value||'다음 운동 날 뭘 얼마나 할지 짜줘');
-const aiReady=()=>aiOn&&(inClaude?!!sample:!!apiKey);
+const aiReady=()=>aiOn&&(inClaude?!!sample:!!keyOf(aiProv));
+const MCACHE={};
+async function listModels(p,k){
+  const ck=p+'|'+k;if(MCACHE[ck])return MCACHE[ck];
+  let r,j,L=[];
+  if(p==='claude'){r=await fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});j=await r.json().catch(()=>({}));if(!r.ok)throw {code:r.status===401||r.status===403?'bad_key':'err'};L=(j.data||[]).map(m=>({id:m.id,n:m.display_name||m.id}))}
+  else if(p==='openai'){r=await fetch('https://api.openai.com/v1/models',{headers:{authorization:'Bearer '+k}});j=await r.json().catch(()=>({}));if(!r.ok)throw {code:r.status===401||r.status===403?'bad_key':'err'};L=(j.data||[]).map(m=>m.id).filter(id=>/^(gpt|o\d|chatgpt)/i.test(id)&&!/(audio|realtime|tts|transcribe|image|search|embed|instruct|dall|whisper|moderation|codex)/i.test(id)).sort().reverse().map(id=>({id,n:id}))}
+  else{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':k}});j=await r.json().catch(()=>({}));if(!r.ok)throw {code:r.status===400||r.status===401||r.status===403?'bad_key':'err'};L=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/gemini/i.test(m.name)&&!/(embed|aqa|image|tts|live|vision)/i.test(m.name)).map(m=>({id:m.name.replace(/^models\//,''),n:m.displayName||m.name})).sort((a,b)=>b.id.localeCompare(a.id))}
+  return MCACHE[ck]=L;
+}
+const pickModel=(p,L)=>{const ok=L.filter(m=>!/(preview|exp|beta|latest)/i.test(m.id));return (ok.find(m=>PROV[p].pref.test(m.id))||ok[0]||L[0]||{}).id||''};
 async function apiAsk(prompt,signal){
+  const p=aiProv,k=keyOf(p);let m=modelOf(p);
+  if(!m){try{m=pickModel(p,await listModels(p,k));if(m)ls.set('wlog.model_'+p,m)}catch(e){throw e}}
+  if(!m)throw {code:'bad_model'};
+  let url,headers={'content-type':'application/json'},body,get;
+  if(p==='claude'){url='https://api.anthropic.com/v1/messages';Object.assign(headers,{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'});body={model:m,max_tokens:1500,messages:[{role:'user',content:prompt}]};get=j=>(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('')}
+  else if(p==='openai'){url='https://api.openai.com/v1/chat/completions';headers.authorization='Bearer '+k;body={model:m,messages:[{role:'user',content:prompt}]};get=j=>(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||''}
+  else{url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent';headers['x-goog-api-key']=k;body={contents:[{role:'user',parts:[{text:prompt}]}]};get=j=>((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('')}
   let res;
-  try{res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:aiModel,max_tokens:1500,messages:[{role:'user',content:prompt}]})})}
+  try{res=await fetch(url,{method:'POST',signal,headers,body:JSON.stringify(body)})}
   catch(e){if(e.name==='AbortError')throw e;throw {code:'net'}}
-  const j=await res.json().catch(()=>({}));
-  if(!res.ok)throw {code:res.status===401||res.status===403?'bad_key':res.status===429?'rate_limited':res.status===400&&/credit|billing/i.test(JSON.stringify(j))?'no_credit':'err'};
-  return {text:(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('')};
+  const j=await res.json().catch(()=>({})),js=JSON.stringify(j);
+  if(!res.ok)throw {code:res.status===401||res.status===403||/API_KEY_INVALID|invalid.api.key/i.test(js)?'bad_key':res.status===404?'bad_model':/credit|billing|quota|insufficient/i.test(js)?'no_credit':res.status===429?'rate_limited':'err'};
+  const t=get(j);if(!t)throw {code:'empty'};
+  return {text:t};
 }
 async function callAI(prompt,onText,signal){
   if(inClaude)return (await sample(prompt,{signal,cache:false,onText:onText?({text})=>onText(text):undefined})).text;
   return (await apiAsk(prompt,signal)).text;
 }
-const aiErr=e=>e&&e.code==='rate_limited'?'요청이 많아요. 잠시 뒤에 다시 눌러 주세요.':e&&e.code==='bad_key'?'API 키가 맞지 않아요. 설정에서 확인해 주세요.':e&&e.code==='no_credit'?'API 계정 잔액이나 결제수단을 확인해 주세요.':'평가를 받지 못했어요. 다시 눌러 주세요.';
+const aiErr=e=>{const c=e&&e.code;return c==='rate_limited'?'요청이 많아요. 잠시 뒤에 다시 눌러 주세요.':c==='bad_key'?'API 키가 맞지 않아요. 설정에서 확인해 주세요.':c==='no_credit'?'API 계정 잔액이나 결제수단을 확인해 주세요.':c==='bad_model'?'선택한 모델을 쓸 수 없어요. 설정에서 모델을 바꿔 주세요.':c==='net'?'인터넷 연결을 확인해 주세요.':'답을 받지 못했어요. 다시 눌러 주세요.'};
 const vol=sets=>sets.reduce((a,s)=>a+num(s.w)*num(s.r),0);
 const setTxt=sets=>sets.filter(s=>num(s.r)>0).map(s=>(num(s.w)||'맨몸')+'×'+num(s.r)+(s.f?'('+SF[s.f]+')':'')).join(', ');
 function buildReview(){
@@ -1094,6 +1124,7 @@ $('#revGo').onclick=async()=>{
   }finally{go.disabled=false}
 };
 async function showAI(){
+  $('#aiTitle').textContent=aiName()+'에게 물어보기';$('#revSub').textContent=`구성, 세트 수, 볼륨, 강도를 ${aiName()}가 오늘 기록과 지난 기록을 보고 평가해요`;
   renderRev();
   $('#ai').hidden=!aiReady();
   if(!aiReady())return;
@@ -1191,16 +1222,37 @@ function renderSet(){
 }
 function renderAISet(){
   for(const b of document.querySelectorAll('#aiOpts .opt'))b.setAttribute('aria-pressed',String(aiOn===(b.dataset.ai==='1')));
-  $('#aiDesc').textContent=inClaude?(sample?'지금 쓰는 Claude 계정으로 추천을 받아요.':'이 화면에서는 Claude에 연결할 수 없어요.'):'내 Anthropic API 키를 넣으면 추천을 받을 수 있어요.';
+  $('#aiDesc').textContent=inClaude?(sample?'지금 쓰는 Claude 계정으로 추천을 받아요.':'이 화면에서는 Claude에 연결할 수 없어요.'):'Claude, ChatGPT, Gemini 중 쓰는 AI의 API 키를 넣으면 돼요.';
   $('#keyBox').hidden=inClaude||!aiOn;
-  $('#keyIn').value=apiKey;$('#modelIn').value=aiModel;
+  if(!inClaude&&aiOn)renderKey();
   if(!inClaude){$('#syncOpts').hidden=true;$('#setInfo').textContent='';
     if(FB_CONFIG){$('#fbBox').hidden=false;$('#setWhere').textContent='로그인하지 않으면 이 기기에만 저장돼요. 구글로 로그인하면 같은 계정으로 로그인한 웹, 앱, PC의 기록이 합쳐져서 자동으로 맞춰져요.';renderFb()}
     else $('#setWhere').textContent='이 버전은 기록을 이 기기에만 저장해요. 다른 기기로 옮길 때는 백업을 써요.'}
 }
-document.querySelector('#aiOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;aiOn=b.dataset.ai==='1';ls.set('wlog.ai',aiOn);renderAISet();showAI();if(aiOn&&!inClaude&&!apiKey)$('#keyIn').focus()};
-$('#keyIn').addEventListener('input',e=>{apiKey=e.target.value.trim();ls.set('wlog.key',apiKey);showAI()});
-$('#modelIn').onchange=e=>{aiModel=e.target.value;ls.set('wlog.model',aiModel)};
+function renderKey(){
+  const P=PROV[aiProv];
+  for(const b of $('#provSeg').children)b.setAttribute('aria-pressed',String(b.dataset.p===aiProv));
+  $('#keyLab').textContent=`${P.co} API 키 (${P.url}에서 발급)`;
+  const ki=$('#keyIn');if(document.activeElement!==ki)ki.value=keyOf(aiProv);ki.placeholder=P.ph;
+  $('#keyNote').textContent=`키는 이 기기 브라우저에만 저장되고, AI에게 물어볼 때만 ${P.co}로 직접 보내요. 요금은 키 주인 계정에 쓴 만큼 나가요. 공용 기기에서는 넣지 마세요.`;
+  loadModelList();
+}
+let mlt=0,mlSeq=0;
+async function loadModelList(){
+  const p=aiProv,k=keyOf(p),sel=$('#modelIn'),msg=$('#modelMsg'),seq=++mlSeq;
+  if(!k){sel.innerHTML='<option value="">키를 넣으면 모델 목록이 나와요</option>';sel.disabled=true;msg.textContent='';return}
+  sel.disabled=true;msg.textContent='모델 목록을 불러오는 중…';
+  try{
+    const L=await listModels(p,k);if(seq!==mlSeq)return;
+    let cur=modelOf(p);if(!cur||!L.some(m=>m.id===cur)){cur=pickModel(p,L);ls.set('wlog.model_'+p,cur)}
+    sel.innerHTML=L.map(m=>`<option value="${esc(m.id)}"${m.id===cur?' selected':''}>${esc(m.n)}${PROV[p].pref.test(m.id)?' · 저렴하고 빠름':''}</option>`).join('')||'<option value="">쓸 수 있는 모델이 없어요</option>';
+    sel.disabled=!L.length;msg.textContent=L.length?'키 확인 완료. 모델은 바꿔도 돼요.':'';
+  }catch(e){if(seq!==mlSeq)return;sel.innerHTML='<option value="">-</option>';msg.textContent=e&&e.code==='bad_key'?'키가 맞지 않아요. 다시 확인해 주세요.':'모델 목록을 못 불러왔어요. 인터넷 연결을 확인해 주세요.'}
+}
+document.querySelector('#aiOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;aiOn=b.dataset.ai==='1';ls.set('wlog.ai',aiOn);renderAISet();showAI();if(aiOn&&!inClaude&&!keyOf(aiProv))$('#keyIn').focus()};
+$('#provSeg').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;aiProv=b.dataset.p;ls.set('wlog.aiProv',aiProv);renderKey();showAI()};
+$('#keyIn').addEventListener('input',e=>{ls.set('wlog.key_'+aiProv,e.target.value.trim());ls.set('wlog.model_'+aiProv,'');showAI();clearTimeout(mlt);mlt=setTimeout(loadModelList,700)});
+$('#modelIn').onchange=e=>{ls.set('wlog.model_'+aiProv,e.target.value)};
 $('#instGo').onclick=async()=>{if(!installEvt)return toast('브라우저 메뉴에서 "앱 설치"를 눌러 주세요');installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;$('#instBox').hidden=true};
 /* backup */
 let dl=null;
@@ -1331,26 +1383,33 @@ if(!inClaude&&FB_CONFIG&&ls.get('wlog.fb',false))loadFb().catch(()=>status('오�
 
 /* ---------- onboarding ---------- */
 const CLAUDE_URL='https://claude.ai/artifact/GStCw8HkAFZGuXStGtDBrM';
-function openOnb(){
-  $('#oKey').hidden=inClaude;
-  $('#oDesc').textContent=inClaude
-    ?(dbApi?'내 Claude 계정에 기록을 동기화하고, 내 계정으로 추천을 받아요.'+(acctN?` 계정에 저장된 기록 ${acctN}일을 가져와요.`:''):'내 Claude 계정으로 추천을 받아요.')
-    :'Claude 계정이 있으면 Claude 안에서 열어요. 내 계정으로 기록이 동기화되고, 내 계정으로 추천을 받아요. 이 기기 기록은 설정의 백업으로 옮길 수 있어요.';
-  $('#onb').hidden=false;
+let onbSave='sync',onbAi='none';
+function renderOnb(){
+  const canSync=inClaude?!!dbApi:!!FB_CONFIG;
+  const sb=document.querySelector('#onbSave [data-s="sync"]');sb.hidden=!canSync;if(!canSync)onbSave='local';
+  $('#oSyncT').textContent=inClaude?'내 Claude 계정에 동기화':'구글로 로그인';
+  $('#oSyncD').textContent=inClaude?'Claude에 로그인한 기기들에서 같은 기록을 써요.'+(acctN?` 계정에 저장된 기록 ${acctN}일을 가져와요.`:''):'웹, 폰, PC에서 같은 구글 계정으로 같은 기록을 써요.';
+  for(const x of $('#onbSave').children)x.setAttribute('aria-pressed',String(x.dataset.s===onbSave));
+  for(const x of $('#onbAi').children){x.hidden=inClaude&&!['none','claude'].includes(x.dataset.p);x.setAttribute('aria-pressed',String(x.dataset.p===onbAi))}
+  const n=$('#onbAiNote');n.textContent='';
+  if(onbAi==='none')n.textContent='AI 없이 써요. 나중에 설정에서 켤 수 있어요.';
+  else if(inClaude)n.textContent='지금 쓰는 Claude 계정으로 추천을 받아요. 따로 키가 필요 없어요.';
+  else{const P=PROV[onbAi];n.textContent=`시작하면 ${P.co} API 키를 넣는 칸이 열려요. 키는 ${P.url}에서 받을 수 있고, 쓴 만큼 요금이 나가요.`;
+    if(onbAi==='claude'){const a=document.createElement('a');a.href=CLAUDE_URL;a.textContent=' Claude 유료 계정이 있으면 claude.ai에서 키 없이 쓸 수도 있어요.';n.append(a)}}
 }
-$('#onbOpts').onclick=async e=>{
-  const b=e.target.closest('.opt');if(!b)return;const o=b.dataset.o;
+function openOnb(){onbAi=inClaude?'claude':'none';renderOnb();$('#onb').hidden=false}
+$('#onbSave').onclick=e=>{const b=e.target.closest('[data-s]');if(b){onbSave=b.dataset.s;renderOnb()}};
+$('#onbAi').onclick=e=>{const b=e.target.closest('[data-p]');if(b){onbAi=b.dataset.p;renderOnb()}};
+$('#onbGo').onclick=async()=>{
   ls.set('wlog.onboard',true);$('#onb').hidden=true;
-  if(o==='claude'){
-    if(!inClaude){location.href=CLAUDE_URL;return}
-    aiOn=true;ls.set('wlog.ai',true);
-    if(dbApi){syncOn=true;ls.set('wlog.sync',true);await flush();connect()}
-    showAI();toast('Claude와 연동했어요');
-  }else if(o==='key'){
-    aiOn=true;ls.set('wlog.ai',true);openSet();setTimeout(()=>$('#keyIn').focus(),50);
-  }else{
-    aiOn=false;ls.set('wlog.ai',false);syncOn=false;ls.set('wlog.sync',false);disconnect();showAI();toast('이 기기에서 따로 써요');
-  }
+  aiOn=onbAi!=='none';ls.set('wlog.ai',aiOn);
+  if(aiOn&&!inClaude){aiProv=onbAi;ls.set('wlog.aiProv',aiProv)}
+  showAI();
+  if(inClaude){
+    if(onbSave==='sync'&&dbApi){syncOn=true;ls.set('wlog.sync',true);await flush();connect()}else{syncOn=false;ls.set('wlog.sync',false);disconnect()}
+  }else if(onbSave==='sync'&&FB_CONFIG){fbGoogle()}
+  if(aiOn&&!inClaude&&!keyOf(aiProv)){openSet();setTimeout(()=>$('#keyIn').focus(),80)}
+  else toast('준비됐어요');
 };
 if(!inClaude&&!ls.get('wlog.onboard',false))openOnb();
 
