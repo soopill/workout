@@ -128,6 +128,11 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
 .big{display:block;width:100%;background:var(--acc);color:var(--onacc);font-weight:700;font-size:17px;margin:6px 0 10px}
 .ghost{display:inline-block;color:var(--mut);font-size:14px;padding:0 10px;border:1px solid var(--line)}
 #rev{background:var(--band);color:var(--on);border-radius:16px;padding:14px;margin:4px 0 12px}
+.revcp{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:4px 0 12px}
+.revcp b{font-size:16px}.revcp p{margin:4px 0 10px;font-size:14px;color:var(--mut);line-height:1.5}
+#revCopy{display:block;width:100%;background:var(--acc);color:var(--onacc);font-weight:700;font-size:16px}
+#revPeek{margin:10px 0 0;padding:0;background:none}#revPeek summary{font-size:13px;color:var(--mut);min-height:40px;display:flex;align-items:center}
+#revTxt{white-space:pre-wrap;font:13px/1.55 inherit;font-family:inherit;background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;margin:4px 0 0;max-height:260px;overflow:auto}
 #revGo{display:block;width:100%;background:#fff;color:#14161c;font-weight:700;font-size:16px}
 #revGo:disabled{opacity:.6}
 .rsub{margin:8px 2px 0;font-size:13px;opacity:.85}
@@ -198,6 +203,12 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
     <p class="rsub" id="revSub">구성, 세트 수, 볼륨, 강도를 AI가 오늘 기록과 지난 기록을 보고 평가해요</p>
     <div id="revOut" aria-live="polite" hidden></div>
     <p id="revMeta"></p>
+  </div>
+  <div id="revCp" class="revcp" hidden>
+    <b>AI에게 오늘 운동 물어보기</b>
+    <p>오늘 기록, 지난 기록, 몸 상태, 평가 요청까지 한 번에 복사해요. ChatGPT, Gemini, Claude 같은 AI 채팅에 붙여 넣기만 하면 평가해 줘요.</p>
+    <button id="revCopy">AI에 물어볼 내용 복사</button>
+    <details id="revPeek"><summary>복사될 내용 보기</summary><pre id="revTxt"></pre></details>
   </div>
   <div class="tools">
     <button class="ghost" id="copy">텍스트로 복사</button>
@@ -823,6 +834,8 @@ function renderLog(){
 }
 function renderRev(){
   const on=typeof aiReady==='function'&&aiReady()&&model.items.length>0;
+  $('#revCp').hidden=!(model.items.length>0&&!(typeof aiReady==='function'&&aiReady()));
+  if(!$('#revCp').hidden&&$('#revPeek').open)$('#revTxt').textContent=buildReview();
   $('#rev').hidden=!on;if(!on)return;
   if(revBusy)return;
   const r=model.review;
@@ -975,6 +988,18 @@ $('#copy').onclick=async()=>{
   const txt=fmtD(cur)+' 운동\n'+model.items.map(it=>'- '+it.name+': '+it.sets.map(s=>(s.w||0)+'kg×'+(s.r||0)).join(', ')+(it.note?' ('+it.note+')':'')).join('\n');
   try{await navigator.clipboard.writeText(txt);toast('복사했어요')}catch(e){toast('복사할 수 없는 환경이에요')}
 };
+
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}
+}
+$('#revCopy').onclick=async()=>{
+  if(!model.items.length)return toast('복사할 기록이 없어요');
+  const t=buildReview();
+  if(await copyText(t))toast('복사했어요. AI 채팅에 붙여 넣어 보세요');
+  else{$('#revPeek').open=true;$('#revTxt').textContent=t;toast('자동 복사가 안 돼요. 아래 내용을 길게 눌러 복사해 주세요')}
+};
+$('#revPeek').addEventListener('toggle',()=>{if($('#revPeek').open)$('#revTxt').textContent=buildReview()});
 
 /* ---------- picker ---------- */
 let part='가슴';
