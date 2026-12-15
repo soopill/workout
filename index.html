@@ -349,7 +349,10 @@ summary{font-weight:700;cursor:pointer;min-height:24px}
 #keyIn,#modelIn{margin-top:4px}
 .instb{background:var(--acc);color:var(--on);font-weight:700;padding:0 16px}
 #instBox[hidden]{display:none}
-#fbBox[hidden],#fbForm[hidden],#fbIs[hidden]{display:none}
+#fbBox[hidden],#fbForm[hidden],#fbIs[hidden],#fbG[hidden]{display:none}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:#fff;color:#1f1f1f;border:1px solid #c7c7c7;font-weight:700;font-size:16px}
+.gbtn span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#4285f4;color:#fff;font-size:14px}
+.emd{background:none;padding:0;margin:10px 0 0}.emd summary{font-size:14px;color:var(--mut);padding:6px 0}
 .opts{display:grid;gap:8px}
 .opts[hidden]{display:none}
 .opt{display:block;text-align:start;background:var(--card);border:2px solid transparent;padding:12px 14px;line-height:1.45}
@@ -392,9 +395,12 @@ summary{font-weight:700;cursor:pointer;min-height:24px}
     <p class="s2" id="setInfo"></p>
     <div id="fbBox" hidden>
       <div id="fbForm">
+        <button id="fbG" class="gbtn"><span aria-hidden="true">G</span>구글로 로그인</button>
+        <details class="emd"><summary>구글 계정이 없으면 이메일로 로그인</summary>
         <input id="fbEmail" type="email" autocomplete="email" placeholder="이메일" aria-label="이메일">
         <input id="fbPw" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" aria-label="비밀번호" style="margin-top:6px">
         <div class="bk" style="margin-top:8px"><button id="fbIn" class="instb">로그인</button><button id="fbUp">처음이에요 (가입)</button><button id="fbReset">비밀번호 찾기</button></div>
+        </details>
       </div>
       <div id="fbIs" hidden><p class="s2"><b id="fbWho"></b> 계정으로 동기화 중이에요. 이 계정으로 로그인한 웹, 앱, PC가 같은 기록을 써요.</p><div class="bk"><button id="fbOutBtn">로그아웃</button></div></div>
       <p class="s2" id="fbMsg" aria-live="polite"></p>
@@ -1189,7 +1195,7 @@ function renderAISet(){
   $('#keyBox').hidden=inClaude||!aiOn;
   $('#keyIn').value=apiKey;$('#modelIn').value=aiModel;
   if(!inClaude){$('#syncOpts').hidden=true;$('#setInfo').textContent='';
-    if(FB_CONFIG){$('#fbBox').hidden=false;$('#setWhere').textContent='로그인하지 않으면 이 기기에만 저장돼요. 이메일로 로그인하면 같은 계정으로 로그인한 웹, 앱, PC의 기록이 합쳐져서 자동으로 맞춰져요.';renderFb()}
+    if(FB_CONFIG){$('#fbBox').hidden=false;$('#setWhere').textContent='로그인하지 않으면 이 기기에만 저장돼요. 구글로 로그인하면 같은 계정으로 로그인한 웹, 앱, PC의 기록이 합쳐져서 자동으로 맞춰져요.';renderFb()}
     else $('#setWhere').textContent='이 버전은 기록을 이 기기에만 저장해요. 다른 기기로 옮길 때는 백업을 써요.'}
 }
 document.querySelector('#aiOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;aiOn=b.dataset.ai==='1';ls.set('wlog.ai',aiOn);renderAISet();showAI();if(aiOn&&!inClaude&&!apiKey)$('#keyIn').focus()};
@@ -1249,6 +1255,7 @@ function loadFb(){
   fbLoading=(async()=>{
     for(const m of ['app','auth','firestore'])await loadJs(`https://www.gstatic.com/firebasejs/${FBV}/firebase-${m}-compat.js`);
     fb=window.firebase;fb.initializeApp(FB_CONFIG);
+    fb.auth().getRedirectResult().catch(()=>{});
     fb.auth().onAuthStateChanged(u=>{fbUser=u;ls.set('wlog.fb',!!u);onFbUser()});
     return fb;
   })();
@@ -1273,10 +1280,37 @@ async function onFbUser(){
 }
 function renderFb(){
   if(!FB_CONFIG)return;
-  $('#fbForm').hidden=!!fbUser;$('#fbIs').hidden=!fbUser;
+  $('#fbForm').hidden=!!fbUser;$('#fbIs').hidden=!fbUser;$('#fbG').hidden=inApp&&!nativeG();
   if(fbUser)$('#fbWho').textContent=fbUser.email||'내';
+  if(inApp&&!nativeG())$('.emd').open=true;
 }
 const FBERR={'auth/invalid-credential':'이메일이나 비밀번호가 맞지 않아요.','auth/wrong-password':'비밀번호가 맞지 않아요.','auth/user-not-found':'가입된 이메일이 아니에요. "처음이에요"로 가입해 주세요.','auth/email-already-in-use':'이미 가입된 이메일이에요. 로그인을 눌러 주세요.','auth/weak-password':'비밀번호는 6자 이상이어야 해요.','auth/invalid-email':'이메일 형식이 맞지 않아요.','auth/missing-password':'비밀번호를 입력해 주세요.','auth/network-request-failed':'인터넷 연결을 확인해 주세요.','auth/too-many-requests':'시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.'};
+const nativeG=()=>inApp&&window.Capacitor.isPluginAvailable&&window.Capacitor.isPluginAvailable('FirebaseAuthentication');
+async function fbGoogle(){
+  const msg=$('#fbMsg');msg.textContent='잠시만요…';
+  try{
+    await loadFb();const a=fb.auth();
+    if(inApp){
+      if(!nativeG())throw {code:'noapp'};
+      const r=await window.Capacitor.Plugins.FirebaseAuthentication.signInWithGoogle();
+      const t=r&&r.credential&&r.credential.idToken;if(!t)throw {code:'auth/popup-closed-by-user'};
+      await a.signInWithCredential(fb.auth.GoogleAuthProvider.credential(t));
+    }else{
+      const pr=new fb.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
+      try{await a.signInWithPopup(pr)}
+      catch(e){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/web-storage-unsupported'].includes(e&&e.code)){ls.set('wlog.fb',true);await a.signInWithRedirect(pr);return}throw e}
+    }
+    msg.textContent='';toast('로그인했어요. 기록을 합치는 중이에요');
+  }catch(e){
+    const c=e&&(e.code||e.message);
+    msg.textContent=c==='noapp'?'이 앱 버전은 구글 로그인이 안 돼요. 최신 APK로 업데이트하거나 이메일로 로그인해 주세요.'
+      :c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'||/cancel/i.test(String(c))?'로그인을 취소했어요.'
+      :c==='auth/unauthorized-domain'?'이 주소가 Firebase 승인된 도메인에 없어요.'
+      :c==='auth/operation-not-allowed'?'Firebase에서 구글 로그인이 아직 꺼져 있어요.'
+      :FBERR[c]||'구글 로그인이 잘 안 됐어요. 잠시 뒤에 다시 해 주세요.';
+  }
+}
+$('#fbG').onclick=fbGoogle;
 async function fbDo(kind){
   const em=$('#fbEmail').value.trim(),pw=$('#fbPw').value,msg=$('#fbMsg');
   if(!em)return msg.textContent='이메일을 입력해 주세요.';
@@ -1292,7 +1326,7 @@ async function fbDo(kind){
 $('#fbIn').onclick=()=>fbDo('in');
 $('#fbUp').onclick=()=>fbDo('up');
 $('#fbReset').onclick=()=>fbDo('reset');
-$('#fbOutBtn').onclick=async()=>{try{await fb.auth().signOut()}catch(e){}ls.set('wlog.fb',false);toast('로그아웃했어요. 기록은 이 기기에 그대로 남아요')};
+$('#fbOutBtn').onclick=async()=>{try{await fb.auth().signOut()}catch(e){}if(nativeG()){try{await window.Capacitor.Plugins.FirebaseAuthentication.signOut()}catch(e){}}ls.set('wlog.fb',false);toast('로그아웃했어요. 기록은 이 기기에 그대로 남아요')};
 if(!inClaude&&FB_CONFIG&&ls.get('wlog.fb',false))loadFb().catch(()=>status('오프라인 · 이 기기에 저장 중'));
 
 /* ---------- onboarding ---------- */

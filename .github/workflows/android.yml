@@ -43,6 +43,19 @@ jobs:
           npx cap init "운동 기록" com.soopill.workout --web-dir www
           npx cap add android
 
+      - name: 구글 로그인 준비 (google-services.json이 있을 때만)
+        if: hashFiles('android-res/google-services.json') != ''
+        working-directory: app
+        run: |
+          npm install @capacitor-firebase/authentication@6.3.1 firebase@10.14.1
+          node -e "const fs=require('fs'),f='capacitor.config.json',c=JSON.parse(fs.readFileSync(f,'utf8'));c.plugins=Object.assign({},c.plugins,{FirebaseAuthentication:{skipNativeAuth:true,providers:['google.com']}});fs.writeFileSync(f,JSON.stringify(c,null,2))"
+          cp ../android-res/google-services.json android/app/google-services.json
+          sed -i 's/^ext {/ext {\n    rgcfaIncludeGoogle = true/' android/variables.gradle
+          grep -q "com.google.gms:google-services" android/build.gradle || sed -i "0,/dependencies {/s//dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'/" android/build.gradle
+          cat capacitor.config.json
+          grep -n "rgcfa" android/variables.gradle
+          grep -n "google-services" android/build.gradle android/app/build.gradle
+
       - name: 아이콘과 시작 화면 넣기
         working-directory: app/android/app/src/main/res
         run: |
