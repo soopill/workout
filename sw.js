@@ -1,5 +1,5 @@
 // 운동 기록 오프라인 지원: 앱 파일은 저장해 두고, 인터넷이 되면 새 버전을 받아요.
-const CACHE = 'wlog-v1';
+const CACHE = 'wlog-v3';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -23,5 +23,14 @@ self.addEventListener('fetch', e => {
   e.respondWith(caches.match(req).then(hit => {
     const net = fetch(req).then(r => { if (r && (r.ok || r.type === 'opaque')) { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); } return r; }).catch(() => hit);
     return hit || net;
+  }));
+});
+
+// 알림을 누르면 열려 있는 앱 화면으로 돌아가기
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    for (const c of cs) { if ('focus' in c) return c.focus(); }
+    return self.clients.openWindow('./');
   }));
 });
