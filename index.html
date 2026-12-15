@@ -451,9 +451,10 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const inClaude=!!(window.claude&&window.claude.use);
+const inApp=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 /* ---------- installable app (outside Claude only) ---------- */
 let installEvt=null;
-if(!inClaude&&location.protocol.startsWith('http')){
+if(!inClaude&&!inApp&&location.protocol.startsWith('http')){
   for(const [rel,href] of [['manifest','manifest.webmanifest'],['apple-touch-icon','apple-touch-icon.png']]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;const b=document.getElementById('instBox');if(b)b.hidden=false});
@@ -1192,6 +1193,14 @@ $('#bkOut').onclick=async()=>{
     try{dl=dl||await claude.use('downloads')}catch(e){}
     if(dl){try{await dl.save({filename,data});toast('백업 파일을 저장했어요');return}catch(e){}}
     try{await navigator.clipboard.writeText(data);toast('파일 저장이 안 돼서 백업 내용을 복사했어요')}catch(e){toast('백업을 저장하지 못했어요')}
+    return;
+  }
+  if(inApp){
+    try{
+      const P=window.Capacitor.Plugins,r=await P.Filesystem.writeFile({path:filename,data,directory:'CACHE',encoding:'utf8'});
+      await P.Share.share({title:'운동 기록 백업',url:r.uri,dialogTitle:'백업 파일 저장하기'});
+      toast('백업 파일을 원하는 곳에 저장하세요');
+    }catch(e){try{await navigator.clipboard.writeText(data);toast('백업 내용을 복사했어요')}catch(err){toast('백업을 저장하지 못했어요')}}
     return;
   }
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('백업 파일을 저장했어요');
