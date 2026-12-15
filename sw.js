@@ -1,5 +1,5 @@
 // 운동 기록 오프라인 지원: 앱 파일은 저장해 두고, 인터넷이 되면 새 버전을 받아요.
-const CACHE = 'wlog-v3';
+const CACHE = 'wlog-v4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -15,7 +15,7 @@ self.addEventListener('fetch', e => {
   if (url.hostname === 'api.anthropic.com') return;
   // 앱 화면: 인터넷이 되면 새 버전, 안 되면 저장본
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put('./index.html', c)); return r; })
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put('./index.html', c)); return r; })
       .catch(() => caches.match('./index.html')));
     return;
   }
