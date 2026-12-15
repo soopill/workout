@@ -234,6 +234,26 @@ nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
 .nx li{padding:5px 0;border-top:1px solid var(--line)}
 .nx li:first-child{border:0}
 .nx li b{color:var(--acc)}
+.cyst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.cyst div{background:var(--card);border-radius:12px;padding:10px}
+.cyst small{display:block;font-size:13px;color:var(--mut)}
+.cyst b{font:24px/1.2 "Black Han Sans",sans-serif;font-weight:400}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:4px 0 4px}
+.strip span{aspect-ratio:1;border-radius:7px;background:var(--card);display:grid;place-items:center;font-size:12px;color:var(--mut);position:relative;overflow:hidden}
+.strip span.on{background:var(--acc);color:var(--on);font-weight:700}
+.strip span.td{outline:2px solid var(--ink);outline-offset:1px}
+.strip span.pre{background:none;color:transparent}
+.strip i{position:absolute;left:0;right:0;bottom:0;height:4px;display:flex}
+.strip i em{flex:1}
+.stl{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:12px}
+.pf{display:grid;grid-template-columns:44px minmax(0,1fr) 72px;gap:8px;align-items:center;font-size:14px;margin-bottom:6px}
+.pf .tr{position:relative;height:12px;background:var(--card);border-radius:6px;overflow:hidden}
+.pf .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.pf .tr u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.5}
+.pf span:last-child{text-align:end}
+.verd{list-style:none;padding:0;margin:12px 0 4px}
+.verd li{padding:8px 12px;border-radius:10px;background:var(--card);margin-bottom:6px;font-size:14px;line-height:1.5;border-inline-start:4px solid var(--acc)}
+.verd li.w{border-color:#e8890c}.verd li.g{border-color:#2f9e55}
 .gp{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
 .gp>b{font-size:15px;padding-top:2px}
 .gp p{margin:0;font-size:14px}
@@ -296,6 +316,9 @@ summary{font-weight:700;cursor:pointer;min-height:24px}
   <h2>이번 주 부위별 세트</h2>
   <p class="sub">최근 7일 동안 기록한 세트 · 파란 칸이 근성장 목표 범위</p>
   <div id="vols"></div>
+  <h2>운동 주기</h2>
+  <p class="sub" id="cySub">운동한 날과 쉰 날, 부위별 간격을 같이 보고 판단해요</p>
+  <div id="cycle"></div>
   <h2>부위별 운동 간격</h2>
   <p class="sub">근성장엔 부위마다 주 2회, 2~4일 간격이 기준이에요 (하체는 3~5일)</p>
   <div id="gaps"></div>
@@ -975,7 +998,67 @@ function renderGaps(){
   $('#todayPick').innerHTML=Object.values(G).some(Boolean)?
     `<b>오늘 하기 좋은 부위</b> ${[...late,...go].map(chip).join('')||'<span style="color:var(--mut)">없어요 · 쉬어도 좋은 날</span>'}${wait.length?`<br><b>회복 중</b> <span style="color:var(--mut)">${wait.map(esc).join(', ')}</span>`:''}`:'';
 }
-function renderSide(){renderCal();renderGraph();renderRec();renderGaps()}
+/* ---------- training cycle ---------- */
+function cycleInfo(){
+  const td=ymd(new Date()),L=allW().filter(w=>w.date<=td),byD={};
+  for(const w of L)byD[w.date]=w;
+  if(!L.length)return null;
+  const first=L.map(w=>w.date).sort()[0],span=Math.min(28,dayDiff(first,td)+1);
+  const arr=[];for(let i=27;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=ymd(d);arr.push({d:k,on:!!byD[k],pre:i>=span,parts:byD[k]?partsOf(byD[k]):[]})}
+  const win=arr.filter(x=>!x.pre),on=win.filter(x=>x.on).length,weeks=span/7;
+  const perWeek=Math.round(on/weeks*10)/10,restWeek=Math.round((7-on/weeks)*10)/10;
+  const todayOn=!!byD[td];let streak=0;
+  for(let i=arr.length-1;i>=0;i--){if(arr[i].on)streak++;else if(i===arr.length-1)continue;else break}
+  const last=L.map(w=>w.date).sort().pop(),since=dayDiff(last,td);
+  let maxOn=0,maxOff=0,c=0,o=0;for(const x of win){if(x.on){c++;o=0}else{o++;c=0}maxOn=Math.max(maxOn,c);maxOff=Math.max(maxOff,o)}
+  const pf={};for(const k in GAP)pf[k]=Math.round(win.filter(x=>x.parts.includes(k)).length/weeks*10)/10;
+  const b2b=[];for(let i=1;i<win.length;i++){const a=win[i-1],b=win[i];if(a.on&&b.on&&dayDiff(win[i-1].d,win[i].d)===1)for(const k of b.parts)if(a.parts.includes(k)&&k!=='기타'&&dayDiff(b.d,td)<=14)b2b.push({k,a:a.d,b:b.d})}
+  return {arr,span,on,perWeek,restWeek,todayOn,streak,since,maxOn,maxOff,pf,b2b,weeks};
+}
+const jong=w=>{const c=w.charCodeAt(w.length-1)-0xAC00;return c>=0&&c<=11171&&c%28!==0};
+const jo=(w,a,b)=>w+(jong(w)?a:b);
+function cycleVerdict(c){
+  const V=[];
+  const short=c.span<14;
+  if(c.perWeek<2)V.push(['w',`최근 ${short?c.span+'일':'4주'} 평균 주 ${c.perWeek}회예요 · 근성장에는 주 3~5회가 좋아요. 한 번에 상체·하체처럼 여러 부위를 묶으면 적은 날로도 부위별 주 2회를 맞출 수 있어요.`]);
+  else if(c.perWeek<3)V.push(['',`평균 주 ${c.perWeek}회, 쉬는 날 주 ${c.restWeek}일 · 나쁘지 않아요. 부위별 주 2회를 맞추려면 상체/하체나 전신으로 묶는 게 유리해요.`]);
+  else if(c.perWeek<=5.5){
+    const tr=Object.keys(GAP).filter(k=>c.pf[k]>0),avg=tr.length?tr.reduce((x,k)=>x+c.pf[k],0)/tr.length:0;
+    if(avg<1.5&&!short)V.push(['w',`운동한 날은 주 ${c.perWeek}회로 좋은데, 하루에 한두 부위만 해서 부위별로는 평균 주 ${Math.round(avg*10)/10}회예요 · 하루에 2~3부위를 묶으면(예: 가슴+삼두, 등+이두, 어깨+하체) 같은 날 수로 부위별 주 2회를 맞출 수 있어요.`]);
+    else V.push(['g',`평균 주 ${c.perWeek}회, 쉬는 날 주 ${c.restWeek}일 · 근성장에 좋은 주기예요.`]);
+  }
+  else V.push(['w',`평균 주 ${c.perWeek}회로 쉬는 날이 주 ${c.restWeek}일뿐이에요 · 주 1~2일은 완전히 쉬어야 회복과 성장이 따라와요.`]);
+  if(c.streak>=4)V.push(['w',`${c.streak}일 연속 운동 중이에요 · ${c.todayOn?'내일은':'오늘은'} 쉬는 걸 추천해요. 3~4일 하고 하루 쉬는 리듬이 좋아요.`]);
+  else if(!c.todayOn&&c.since>=3)V.push(['w',`${c.since}일째 쉬는 중이에요 · 오늘 운동하면 좋아요. 쉰 기간이 길어지면 첫 세트는 평소보다 가볍게 시작해요.`]);
+  else if(c.streak>=1&&c.todayOn)V.push(['',`오늘까지 ${c.streak}일 연속 운동했어요.`]);
+  const seen=new Set();for(const x of c.b2b){if(seen.has(x.k))continue;seen.add(x.k);V.push(['w',`${jo(x.k,'을','를')} ${fmtS(x.a)}·${fmtS(x.b)} 이틀 연속 했어요 · 같은 부위는 최소 48시간(이틀) 쉬게 해요.`])}
+  const low=Object.keys(GAP).filter(k=>c.pf[k]>0&&c.pf[k]<1.5).map(k=>`${k} 주 ${c.pf[k]}회`);
+  if(low.length&&!short)V.push(['w',`${low.join(', ')} · 이 부위들은 주 2회로 늘리면 성장에 더 좋아요.`]);
+  const none=Object.keys(GAP).filter(k=>!c.pf[k]);
+  if(none.length&&!short)V.push(['',`최근 4주 동안 ${jo(none.join(', '),'은','는')} 안 했어요.`]);
+  if(c.maxOff>=5&&!short)V.push(['',`가장 길게 쉰 기간은 ${c.maxOff}일이에요.`]);
+  return V;
+}
+function renderCycle(){
+  const c=cycleInfo(),box=$('#cycle');
+  if(!c){box.innerHTML='<p class="empty">운동을 기록하면 주기를 분석해 줘요.</p>';return}
+  const st=c.todayOn||c.streak?['연속 운동',`${c.streak}일째`]:['쉰 지',`${c.since}일`];
+  box.innerHTML=`<div class="cyst"><div><small>운동 빈도</small><b class="num">주 ${c.perWeek}회</b></div><div><small>쉬는 날</small><b class="num">주 ${c.restWeek}일</b></div><div><small>${st[0]}</small><b class="num">${st[1]}</b></div></div>
+<div class="strip" role="img" aria-label="최근 4주 운동한 날 ${c.on}일">${c.arr.map(x=>`<span class="${x.pre?'pre':x.on?'on':''}${x.d===ymd(new Date())?' td':''}" title="${x.d}">${parse(x.d).getDate()}${x.on&&x.parts.length?`<i>${x.parts.map(p=>`<em style="background:${PC[p]}"></em>`).join('')}</i>`:''}</span>`).join('')}</div>
+<div class="stl"><span>${fmtS(c.arr[0].d)}</span><span>파란 칸이 운동한 날 · 아래 색은 부위</span><span>오늘</span></div>
+${Object.keys(GAP).map(k=>`<div class="pf"><b>${k}</b><div class="tr"><i style="width:${Math.min(100,c.pf[k]/3*100)}%;background:${PC[k]}"></i><u style="left:${2/3*100}%"></u></div><span class="num">주 ${c.pf[k]}회</span></div>`).join('')}
+<p class="stl" style="justify-content:flex-start;margin-top:2px">세로선이 부위별 권장 빈도(주 2회)예요.</p>
+<ul class="verd">${cycleVerdict(c).map(([t,m])=>`<li class="${t}">${esc(m)}</li>`).join('')}</ul>`;
+  $('#cySub').textContent=c.span<28?`기록한 ${c.span}일 기준이에요. 4주가 쌓이면 더 정확해져요.`:'최근 4주 동안 운동한 날과 쉰 날, 부위별 빈도를 같이 보고 판단해요';
+}
+function renderSide(){renderCal();renderGraph();renderRec();renderGaps();renderCycle();cycleHome()}
+function cycleHome(){
+  const c=cycleInfo();if(!c)return;
+  let t=`<br><b>운동 주기</b> <span style="color:var(--mut)">주 ${c.perWeek}회 · ${c.todayOn||c.streak?`연속 ${c.streak}일째`:`쉰 지 ${c.since}일`}</span>`;
+  if(c.streak>=4)t+=` <b style="color:#b4500c">· ${c.todayOn?'내일은':'오늘은'} 쉬는 걸 추천</b>`;
+  else if(!c.todayOn&&c.since>=3)t+=` <b style="color:#1f7a3a">· 오늘 운동하면 좋아요</b>`;
+  const tp=$('#todayPick');if(tp.innerHTML)tp.insertAdjacentHTML('beforeend',t);
+}
 
 /* ---------- ask Claude ---------- */
 let sample=null,aiAb=null;
@@ -1003,6 +1086,7 @@ ${profText()}
 
 [부위별 주간 목표 세트] ${Object.entries(TGT).map(([k,v])=>k+' '+v[0]+'~'+v[1]).join(', ')}
 [최근 7일 세트] ${weekCounts(7,0)}
+[운동 주기] ${(c=>c?`최근 ${c.span}일 중 ${c.on}일 운동(주 ${c.perWeek}회, 쉬는 날 주 ${c.restWeek}일), ${c.todayOn||c.streak?'연속 '+c.streak+'일째 운동':'쉰 지 '+c.since+'일'}, 부위별 주당 횟수 ${Object.keys(GAP).map(k=>k+' '+c.pf[k]).join(', ')}${c.b2b.length?', 같은 부위 이틀 연속: '+[...new Set(c.b2b.map(x=>x.k))].join(', '):''}`:'기록 없음')(cycleInfo())}
 [부위별 간격] ${(G=>Object.keys(GAP).map(k=>G[k]?k+' 마지막 '+G[k].since+'일 전, 평균 '+(G[k].avg??'-')+'일':k+' 기록 없음').join(', '))(gapInfo())} (권장 간격 2~4일, 하체 3~5일)
 [그 전 7일 세트] ${weekCounts(7,7)}
 
@@ -1098,6 +1182,7 @@ ${items}
 [오늘 총 볼륨] ${Math.round(vol(model.items.flatMap(x=>x.sets)))}kg${(C=>{if(!C.length)return '';const b=C.slice().sort((x,y)=>sim(y)-sim(x)||y.date.localeCompare(x.date))[0];return ' · 가장 비슷한 지난 운동 '+fmtD(b.date)+'('+partsOf(b).join('·')+') '+Math.round(vol(b.items.flatMap(x=>x.sets)))+'kg'})(sorted().filter(w=>w.date<d))}
 [오늘 부위별 세트] ${Object.entries(today).map(([k,v])=>k+' '+v).join(', ')}
 [최근 7일 부위별 세트(오늘 포함)] ${Object.keys(TGT).map(k=>k+' '+partWeek(k)+'/'+TGT[k][0]+'~'+TGT[k][1]).join(', ')}
+[운동 주기] ${(c=>c?`최근 ${c.span}일 중 ${c.on}일 운동(주 ${c.perWeek}회), ${c.todayOn||c.streak?'연속 '+c.streak+'일째':'쉰 지 '+c.since+'일'}`:'-')(cycleInfo())}
 [부위별 직전 운동 간격] ${Object.keys(GAP).map(k=>G[k]?k+' 마지막 '+fmtD(G[k].last):k+' 기록 없음').join(', ')}
 
 평가 형식 (이 순서로):
