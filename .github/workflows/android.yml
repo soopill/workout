@@ -1,15 +1,7 @@
 name: 안드로이드 APK 만들기
 
+# 자동 빌드 꺼 둠 (웹만 사용). 다시 APK가 필요하면 Actions 탭에서 수동 실행.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'index.html'
-      - 'manifest.webmanifest'
-      - 'sw.js'
-      - '*.png'
-      - 'android-res/**'
-      - '.github/workflows/android.yml'
   workflow_dispatch:
 
 permissions:
