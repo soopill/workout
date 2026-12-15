@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2448f0">
+<title>운동 기록</title>
+<meta name="claude:search" content="웨이트 트레이닝 운동 일지 앱. 날짜별로 운동 종목을 추가하고 세트마다 무게와 횟수를 적고, 지난번 기록을 보며 휴식 타이머를 쓸 수 있다. 부위별로 마지막 운동 뒤 며칠 지났는지와 평균 간격을 보여주고 오늘 하기 좋은 부위를 알려준다. 지난 기록으로 다음 목표 무게와 횟수를 계산해 주고, 추천 탭에서 최근 7일 부위별 세트 수를 목표 범위와 비교하고, 기록을 Claude에게 보내 맞춤 계획을 받을 수 있다. 첫 화면은 월간 달력으로 날짜마다 운동한 부위가 색깔 태그로 표시되고, 그 아래 달별 기록 목록과 종목별 중량·추정 1RM·볼륨 변화 막대 그래프가 있다. 헬스 일지, 운동 로그, workout log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10121a);--ink:light-dark(#14161c,#eef0f5);--mut:light-dark(#646a7a,#9aa1b3);--line:light-dark(#e3e6ee,#272b38);--card:light-dark(#f3f5fa,#181b25);--acc:light-dark(#2448f0,#6d88ff);--acc2:light-dark(#e8edff,#1d2546);--on:#fff;--band:light-dark(#2448f0,#1a2a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+h1,h2,h3{margin:0;font-weight:400;font-family:"Black Han Sans","Noto Sans KR",sans-serif;line-height:1.1}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px}
+input,select{font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:44px;width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.band{background:var(--band);color:var(--on);padding:20px 0 0}
+.band h1{font-size:40px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+claude-share{--claude-color:#fff;--claude-background:rgb(255 255 255/.16);--claude-radius:999px;--claude-height:36px}
+.hb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#status{font-size:13px;color:var(--on);border:1px solid rgb(255 255 255/.4);padding:0 12px;border-radius:999px;min-height:36px}
+nav{display:flex;gap:4px;margin-top:16px}
+nav button{flex:1;color:var(--on);opacity:.7;border-radius:12px 12px 0 0;font-weight:700}
+nav button[aria-selected=true]{opacity:1;background:var(--bg);color:var(--ink)}
+</style>
+<header class="band">
+  <div class="wrap">
+    <div class="top"><h1>운동 기록</h1><div class="hb"><claude-share></claude-share><button id="status" aria-label="설정 열기">불러오는 중…</button></div></div>
+    <nav role="tablist">
+      <button role="tab" id="t-cal" data-tab="cal" aria-selected="true">달력</button>
+      <button role="tab" id="t-log" data-tab="log" aria-selected="false">기록하기</button>
+      <button role="tab" id="t-rec" data-tab="rec" aria-selected="false">추천</button>
+      <button role="tab" id="t-graph" data-tab="graph" aria-selected="false">그래프</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+.datebar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;margin:16px 0 6px}
+.datebar button{background:var(--card);font-size:20px}
+.datebar input{text-align:center;font-weight:700}
+#sum{color:var(--mut);font-size:14px;margin:0 0 10px}
+#cmp{background:var(--card);border-radius:16px;padding:14px;margin:0 0 14px}
+#cmp h3{font-size:20px;margin:0 0 8px}
+#cmp select{margin-bottom:10px;font-size:15px}
+.cv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:6px}
+.cv div{background:var(--bg);border-radius:12px;padding:10px 12px}
+.cv small{display:block;color:var(--mut);font-size:13px}
+.cv b{font:26px/1.15 "Black Han Sans",sans-serif;font-weight:400}
+.cv em{font-style:normal;font-size:13px;color:var(--mut)}
+.chg{font-weight:700;font-size:15px;margin:4px 0 10px}
+.chg.p{color:#1f7a3a}.chg.m{color:#b42318}.chg.z{color:var(--mut)}
+:root[data-theme=dark] .chg.p{color:#7ed69a}:root[data-theme=dark] .chg.m{color:#ff8a80}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .chg.p{color:#7ed69a}:root:not([data-theme=light]) .chg.m{color:#ff8a80}}
+.cr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.cr .nm{font-weight:700}
+.cr .df{text-align:end;font-weight:700}
+.cr .df.p{color:#1f7a3a}.cr .df.m{color:#b42318}.cr .df.z{color:var(--mut)}
+.cb{grid-column:1/-1;display:grid;gap:3px}
+.cb span{display:grid;grid-template-columns:34px minmax(0,1fr) 64px;gap:6px;align-items:center;font-size:12px;color:var(--mut)}
+.cb i{display:block;height:10px;border-radius:4px;background:var(--acc)}
+.cb span.o i{background:var(--line)}
+.cb span b{font-weight:400;text-align:end;color:var(--ink)}
+.cd{background:none;padding:0;margin:0;border-radius:0}
+.cd summary{font-size:14px;color:var(--acc);padding:6px 0}
+.cnote{font-size:13px;color:var(--mut);margin:8px 0 0}
+.ex{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+.ex header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ex h3{font-size:22px}
+.prev{margin:4px 0 2px;color:var(--mut);font-size:13px}
+.goal{margin:6px 0 10px;font-size:14px;background:var(--bg);border-radius:12px;padding:10px 12px}
+.goal b{display:block;color:var(--acc);margin-top:4px}
+.goal small{display:block;color:var(--mut);font-size:13px}
+.badge{display:inline-block;font-size:13px;font-weight:700;border-radius:6px;padding:1px 8px;background:var(--acc2);color:var(--acc)}
+.goal.ready .badge{background:#e5484d;color:#fff}
+.goal.pain .badge{background:#b42318;color:#fff}
+.goal.pain b{color:#b42318}
+.gb{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.gb button{background:var(--acc2);color:var(--acc);font-size:14px;font-weight:700;padding:0 12px}
+.gb button.hot{background:#e5484d;color:#fff}
+.feel{display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 8px}
+.feel button{background:var(--bg);border:1px solid var(--line);font-size:13px;padding:0 10px;min-height:36px;border-radius:999px;color:var(--mut)}
+.feel button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.feel button[data-v=pain][aria-pressed=true]{background:#b42318;border-color:#b42318}
+.sh,.set{display:grid;grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 44px 50px 32px;gap:5px;align-items:center}
+.sf{background:var(--bg);border:1px dashed var(--line);font-size:13px;color:var(--mut);padding:0;min-width:0}
+.sf.easy{background:#e6f4ea;border:0;color:#1f7a3a}.sf.ok{background:var(--acc2);border:0;color:var(--acc)}.sf.hard{background:#fde8d7;border:0;color:#b4500c}.sf.pain{background:#b42318;border:0;color:#fff}
+:root[data-theme=dark] .sf.easy{background:#16351f;color:#7ed69a}:root[data-theme=dark] .sf.hard{background:#3d2412;color:#f5a66a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .sf.easy{background:#16351f;color:#7ed69a}:root:not([data-theme=light]) .sf.hard{background:#3d2412;color:#f5a66a}}
+.sfc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:-2px 0 8px 35px}
+.sfc button{background:var(--bg);border:1px solid var(--line);font-size:13px;line-height:1.25;padding:4px 2px}
+.sfc button small{display:block;font-size:12px;color:var(--mut)}
+.nsa{margin:-2px 0 8px 35px;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:13px;line-height:1.45}
+.nsa>b{display:block;font-size:14px;color:var(--acc)}
+.nsa.up>b{color:#1f7a3a}.nsa.down>b,.nsa.pain>b{color:#b42318}
+.nob{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.nob button{background:var(--acc2);color:var(--acc);font-size:13px;font-weight:700;padding:0 10px;min-height:40px}
+.nob button.rec{background:var(--acc);color:var(--on)}
+.fb{margin:6px 0 8px;font-size:14px;border-radius:12px;padding:10px 12px;background:var(--bg);border-inline-start:4px solid var(--acc)}
+.fb b{display:block;font-size:13px;color:var(--acc)}
+.fb.pain{border-color:#b42318}.fb.pain b{color:#b42318}.fb.fatigue{border-color:#e8890c}.fb.fatigue b{color:#b4500c}.fb.down{border-color:#e8890c}.fb.up b{color:#1f7a3a}.fb.up{border-color:#2f9e55}
+.sh{font-size:13px;color:var(--mut);padding:2px 0}
+.set{margin-bottom:6px}
+.set .n{text-align:center;font-weight:700}
+.set input{text-align:center}
+.ck{background:var(--bg);border:1px solid var(--line);font-weight:700;color:var(--mut)}
+.set.done .ck{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.set.done input{background:var(--acc2);border-color:transparent}
+.ic{color:var(--mut);font-size:22px;min-width:40px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin-top:4px}
+.add{background:var(--acc2);color:var(--acc);font-weight:700;padding:0 14px}
+.note{font-size:16px}
+.big{display:block;width:100%;background:var(--acc);color:var(--on);font-weight:700;font-size:17px;margin:6px 0 10px}
+.ghost{display:inline-block;color:var(--mut);font-size:14px;padding:0 10px;border:1px solid var(--line)}
+#rev{background:var(--band);color:var(--on);border-radius:16px;padding:14px;margin:4px 0 12px}
+#revGo{display:block;width:100%;background:#fff;color:#14161c;font-weight:700;font-size:16px}
+#revGo:disabled{opacity:.6}
+.rsub{margin:8px 2px 0;font-size:13px;opacity:.85}
+#revOut{white-space:pre-wrap;background:var(--bg);color:var(--ink);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:15px;line-height:1.65}
+#revOut[hidden]{display:none}
+#revMeta{margin:8px 2px 0;font-size:13px;opacity:.85}
+#revMeta:empty{display:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.empty{color:var(--mut);text-align:center;padding:24px 8px 8px}
+.lock{opacity:.45;pointer-events:none}
+</style>
+<style>
+.mbar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;margin:16px 0 8px}
+.mbar button{background:var(--card);font-size:20px}
+.mbar h2{font-size:28px;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cal .dw{text-align:center;font-size:13px;color:var(--mut);padding:4px 0}
+.cal .dw:first-child{color:#e5484d}
+.day{min-height:84px;background:var(--card);border-radius:10px;padding:4px 3px;display:flex;flex-direction:column;align-items:stretch;gap:2px;text-align:center;min-width:0}
+.day.out{visibility:hidden}
+.day b{font-size:13px;font-weight:700;line-height:20px}
+.day.sun b{color:#e5484d}
+.day.today b{background:var(--acc);color:var(--on);border-radius:999px;width:22px;margin:0 auto}
+.day.has{background:var(--acc2)}
+.tag{display:block;font-size:12px;line-height:17px;border-radius:5px;color:#fff;white-space:nowrap;overflow:hidden}
+.more{font-size:12px;color:var(--mut)}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px}
+.mstat{margin:14px 0 6px;font-size:15px}
+#todayPick{background:var(--card);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.6}
+#todayPick:empty{display:none}
+#todayPick b{font-weight:700}
+.pt{display:inline-block;border-radius:6px;color:#fff;font-size:13px;padding:0 7px;margin:1px 2px}
+.mstat b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:22px;color:var(--acc)}
+.hist{list-style:none;margin:8px 0 16px;padding:0}
+.hist button{display:block;width:100%;text-align:start;background:var(--card);padding:12px 14px;margin-bottom:8px}
+.hist b{font-size:17px}
+.hist small{display:block;color:var(--mut);font-size:13px}
+.hist p{margin:2px 0 0;font-size:14px}
+</style>
+<main class="wrap">
+<section id="p-cal" role="tabpanel" aria-labelledby="t-cal">
+  <div class="mbar">
+    <button id="prevM" aria-label="이전 달">‹</button>
+    <h2 id="mTitle" class="num"></h2>
+    <button id="nextM" aria-label="다음 달">›</button>
+  </div>
+  <div id="todayPick"></div>
+  <div class="cal" id="cal"></div>
+  <ul class="legend" id="legend"></ul>
+  <p class="mstat" id="mstat"></p>
+  <ul class="hist" id="hist"></ul>
+</section>
+
+<section id="p-log" role="tabpanel" aria-labelledby="t-log" hidden>
+  <div class="datebar">
+    <button id="prevD" aria-label="이전 날">‹</button>
+    <input type="date" id="date" aria-label="날짜">
+    <button id="nextD" aria-label="다음 날">›</button>
+  </div>
+  <p id="sum" class="num"></p>
+  <div id="cmp" hidden></div>
+  <div id="list"></div>
+  <button class="big" id="openPick">+ 운동 추가</button>
+  <div id="rev" hidden>
+    <button id="revGo">오늘 운동 평가받기</button>
+    <p class="rsub">구성, 세트 수, 볼륨, 강도를 Claude가 오늘 기록과 지난 기록을 보고 평가해요</p>
+    <div id="revOut" aria-live="polite" hidden></div>
+    <p id="revMeta"></p>
+  </div>
+  <div class="tools">
+    <button class="ghost" id="copy">텍스트로 복사</button>
+    <button class="ghost" id="delDay">이 날 기록 지우기</button>
+  </div>
+</section>
+
+<style>
+.gctl{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:16px 0}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg[hidden]{display:none}
+.seg button{background:var(--card);padding:0 14px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--on)}
+#gHead{margin:4px 0 12px}
+#gHead h2{font-size:32px}
+#gHead p{margin:4px 0 0;color:var(--mut);font-size:14px}
+.bar{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:8px;align-items:center;font-size:13px;margin-bottom:6px}
+.bar i{display:block;height:22px;border-radius:6px;background:var(--acc)}
+.bar span:last-child{text-align:end;font-weight:700}
+.bar .t{color:var(--mut)}
+</style>
+<style>
+#p-rec h2{font-size:26px;margin:22px 0 2px}
+#p-rec .sub{margin:0 0 12px;color:var(--mut);font-size:14px}
+.vol{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;align-items:center;margin-bottom:12px}
+.vol b{font-size:15px}
+.track{position:relative;height:22px;background:var(--card);border-radius:6px;overflow:hidden}
+.track .z{position:absolute;top:0;bottom:0;background:var(--acc2);border-inline:2px solid var(--acc)}
+.track i{position:absolute;left:0;top:5px;bottom:5px;border-radius:4px}
+.vol p{grid-column:2;margin:0;font-size:13px;color:var(--mut)}
+.vol p strong{color:var(--ink)}
+.nx{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.nx h3{font-size:19px}
+.nx h3 small{font:13px "Noto Sans KR",sans-serif;color:var(--mut);margin-inline-start:6px}
+.nx ul{margin:6px 0 0;padding:0;list-style:none;font-size:14px}
+.nx li{padding:5px 0;border-top:1px solid var(--line)}
+.nx li:first-child{border:0}
+.nx li b{color:var(--acc)}
+.gp{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.gp>b{font-size:15px;padding-top:2px}
+.gp p{margin:0;font-size:14px}
+.gp small{display:block;color:var(--mut);font-size:13px}
+.st{display:inline-block;font-size:13px;font-weight:700;border-radius:6px;padding:1px 8px;margin-inline-end:6px;color:#fff}
+.st.go{background:#e5484d}.st.wait{background:var(--mut)}.st.late{background:#e8890c}.st.ok{background:var(--acc)}
+.dots{display:flex;gap:3px;margin-top:4px;flex-wrap:wrap}
+.dots i{font-style:normal;font-size:12px;min-width:22px;text-align:center;border-radius:5px;background:var(--card);padding:0 4px}
+.dots i.in{background:var(--acc2);color:var(--acc);font-weight:700}
+.badge.rd{background:#e5484d;color:#fff}.badge.pn{background:#b42318;color:#fff}
+#ready{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:15px}
+#ready b{color:#e5484d}
+.pri{margin:0;padding:0;list-style:none}
+.pri li{border-inline-start:4px solid var(--acc);padding:4px 0 4px 12px;margin-bottom:12px;font-size:15px}
+.pri li b{display:block;font-size:16px}
+#ai{background:var(--band);color:var(--on);border-radius:18px;padding:16px;margin:18px 0 8px}
+#ai h2{margin:0 0 4px;font-size:26px}
+#ai .sub{color:var(--on);opacity:.8}
+#ai .chips{margin:10px 0}
+#ai .chips button{background:rgb(255 255 255/.16);color:var(--on)}
+#aiQ{width:100%;min-height:72px;border-radius:12px;border:0;padding:10px 12px;font:16px/1.5 "Noto Sans KR",sans-serif;background:var(--bg);color:var(--ink);resize:vertical}
+#aiGo{display:block;width:100%;margin-top:8px;background:#fff;color:#14161c;font-weight:700}
+#aiGo:disabled{opacity:.6}
+#aiOut{white-space:pre-wrap;background:var(--bg);color:var(--ink);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:15px;line-height:1.65}
+#aiOut[hidden]{display:none}
+#aiMeta{font-size:13px;opacity:.8;margin:8px 0 0}
+#profIn{width:100%;min-height:110px;border-radius:12px;border:1px solid var(--line);padding:10px 12px;font:15px/1.6 "Noto Sans KR",sans-serif;background:var(--bg);color:var(--ink);resize:vertical}
+details{background:var(--card);border-radius:14px;padding:12px 14px;margin:16px 0;font-size:14px}
+summary{font-weight:700;cursor:pointer;min-height:24px}
+</style>
+<section id="p-rec" role="tabpanel" aria-labelledby="t-rec" hidden>
+  <div id="ai" hidden>
+    <h2>Claude에게 물어보기</h2>
+    <p class="sub">최근 6주 기록과 지금 몸 상태를 보내서 계획을 받아요</p>
+    <div class="chips" id="aiPre">
+      <button type="button">다음 운동 날 뭘 얼마나 할지 짜줘</button>
+      <button type="button">다음 주 분할과 부위별 세트 계획</button>
+      <button type="button">정체된 종목이 있는지 봐줘</button>
+    </div>
+    <textarea id="aiQ" placeholder="궁금한 걸 적어도 돼요 (예: 내일 어깨 하는데 사레레 몇 kg으로 할까?)" aria-label="질문"></textarea>
+    <button id="aiGo">추천 받기</button>
+    <div id="aiOut" aria-live="polite" hidden></div>
+    <p id="aiMeta"></p>
+  </div>
+  <details id="profBox">
+    <summary>내 목표·몸 상태 메모</summary>
+    <p class="s2">Claude에게 추천받을 때 같이 보내요. 목표, 강한 부위와 약한 부위, 아픈 곳, 하는 방식 등을 자유롭게 적어 주세요. 이 기기(동기화를 켰으면 내 계정)에만 저장돼요.</p>
+    <textarea id="profIn" placeholder="예: 근성장 목적. 가슴은 강하고 등이 약함. 오른쪽 어깨가 가끔 찌릿함." aria-label="내 목표와 몸 상태"></textarea>
+  </details>
+  <h2>이번 주 부위별 세트</h2>
+  <p class="sub">최근 7일 동안 기록한 세트 · 파란 칸이 근성장 목표 범위</p>
+  <div id="vols"></div>
+  <h2>부위별 운동 간격</h2>
+  <p class="sub">근성장엔 부위마다 주 2회, 2~4일 간격이 기준이에요 (하체는 3~5일)</p>
+  <div id="gaps"></div>
+  <h2>다음에 할 때</h2>
+  <p class="sub">부위별 마지막 운동 기준으로 계산한 다음 목표</p>
+  <div id="ready"></div>
+  <div id="nexts"></div>
+  <div id="priBox" hidden>
+    <h2>지금 몸에 맞춘 우선순위</h2>
+    <p class="sub" id="priSub"></p>
+    <ul class="pri" id="pri"></ul>
+  </div>
+  <details>
+    <summary>목표는 이렇게 계산해요</summary>
+    <p><b>이중 진행:</b> 종목마다 횟수 범위가 있어요(벤치·프레스 6~10, 로우·풀다운 8~12, 고립 운동 10~15, 사레레 12~20, 후면 15~25). 지난번 가장 무거운 무게로 모든 세트가 범위 위쪽을 채우면 <b>증량 타이밍</b>으로 표시돼요(한 번에 최대 10% 정도: 바벨 +2.5kg, 가벼운 덤벨 +1kg, 하체 +5kg). 올릴지는 직접 골라요. 올려도 되겠다 싶으면 증량 버튼, 아니면 유지 버튼을 누르면 돼요. 아직 못 채웠으면 같은 무게로 세트당 1회씩 더 해요.</p><p><b>오늘 느낌:</b> 종목마다 여유 있음·딱 맞음·버거움·찌릿·통증을 눌러 두면 다음 목표에 반영돼요. 여유 있게 범위 위쪽 근처까지 했으면 조금 일찍 증량을 권하고, 버거웠으면 한 번 더 다지게 하고, 찌릿·통증이면 증량 대신 한 단계 낮추라고 알려줘요.</p>
+    <p><b>볼륨:</b> 범위보다 적은 부위는 다음 주에 1~2세트씩 더하고, 범위 위쪽까지 늘렸으면 거기서 무게를 올려요. 4~6주 늘린 뒤에는 1주 동안 세트를 절반으로 줄여 회복하고 다시 시작해요.</p>
+    <p><b>세트별 추천:</b> 세트마다 느낌을 고르면 다음 세트를 무게 올리기, 횟수 늘리기, 1세트 더 중에서 골라 줘요. 범위 위쪽을 채웠으면 무게, 아직 범위 안이면 횟수, 이번 주 그 부위 세트가 목표보다 적으면 세트 추가를 먼저 권해요. 한계였거나 찌릿했으면 볼륨보다 회복과 안전을 먼저 챙겨요.</p>
+    <p><b>강도:</b> 모든 세트는 2~3회 정도 더 할 수 있는 지점(실패 직전)까지. 무게를 올리다 자세가 무너지면 그건 올릴 때가 아니에요.</p>
+  </details>
+</section>
+
+<section id="p-graph" role="tabpanel" aria-labelledby="t-graph" hidden>
+  <div class="gctl">
+    <select id="gEx" aria-label="운동 선택"></select>
+    <div class="seg" id="gMet">
+      <button data-m="top" aria-pressed="true">최고 중량</button>
+      <button data-m="e1rm" aria-pressed="false">추정 1RM</button>
+      <button data-m="vol" aria-pressed="false">볼륨</button>
+    </div>
+  </div>
+  <div id="gHead"></div>
+  <div id="gBars"></div>
+</section>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet[hidden]{display:none}
+.panel{background:var(--bg);width:100%;max-width:720px;max-height:85vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px}
+.panel header{display:flex;justify-content:space-between;align-items:center}
+.panel h2{font-size:26px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.chips button{background:var(--card);padding:0 14px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.picks button{background:var(--card);text-align:start;padding:10px 12px;line-height:1.3}
+.cust{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
+.cust button{background:var(--acc);color:var(--on);padding:0 16px;font-weight:700}
+.timer{position:fixed;left:0;right:0;bottom:0;background:var(--band);color:var(--on);z-index:10;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+.timer .wrap{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#tLeft{font:24px/1 "Black Han Sans",sans-serif;min-width:70px}
+.timer .wrap{flex-wrap:nowrap;gap:4px}
+.timer button{color:var(--on);border:1px solid rgb(255 255 255/.35);padding:0 8px;font-size:14px;min-width:44px}
+#tPre{display:flex;gap:4px}
+.timer[hidden]{display:none}
+.timer button[aria-pressed=true]{background:#fff;color:#14161c}
+.timer .sp{flex:1 1 0}
+.s2{color:var(--mut);font-size:14px;margin:6px 0 12px}
+.h3{font:20px/1.2 "Black Han Sans",sans-serif;margin:22px 0 2px}
+.bk{display:flex;gap:8px;flex-wrap:wrap}
+.bk button,.bkin{display:inline-flex;align-items:center;min-height:44px;border-radius:12px;background:var(--card);padding:0 14px;font-weight:700;cursor:pointer}
+#keyIn,#modelIn{margin-top:4px}
+.instb{background:var(--acc);color:var(--on);font-weight:700;padding:0 16px}
+#instBox[hidden]{display:none}
+.opts{display:grid;gap:8px}
+.opts[hidden]{display:none}
+.opt{display:block;text-align:start;background:var(--card);border:2px solid transparent;padding:12px 14px;line-height:1.45}
+.opt b{display:block;font-size:17px}
+.opt span{display:block;color:var(--mut);font-size:14px}
+.opt[aria-pressed=true]{border-color:var(--acc);background:var(--acc2)}
+.opt:disabled{opacity:.5;cursor:not-allowed}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:14px;z-index:30}
+</style>
+<div class="sheet" id="sheet" hidden>
+  <div class="panel" role="dialog" aria-label="운동 추가">
+    <header><h2>운동 추가</h2><button class="ic" id="closePick" aria-label="닫기">×</button></header>
+    <div class="chips" id="parts"></div>
+    <div class="picks" id="picks"></div>
+    <form class="cust" id="custForm"><input id="custIn" placeholder="직접 입력 (예: 케이블 크로스오버)" aria-label="운동 이름"><button>추가</button></form>
+  </div>
+</div>
+
+<div class="sheet" id="onb" hidden>
+  <div class="panel" role="dialog" aria-label="시작하기">
+    <h2>어떻게 쓸까요?</h2>
+    <p class="s2">나중에 오른쪽 위 버튼(설정)에서 언제든 바꿀 수 있어요.</p>
+    <div class="opts" id="onbOpts">
+      <button class="opt" data-o="claude"><b>Claude와 연동</b><span id="oDesc"></span></button>
+      <button class="opt" data-o="key" id="oKey"><b>내 API 키로 연동</b><span>Anthropic API 키가 있으면 여기서 바로 Claude 추천을 받아요. 기록은 이 기기에 저장돼요.</span></button>
+      <button class="opt" data-o="local"><b>연동 없이 따로 쓰기</b><span>Claude 없이 이 기기에만 기록해요. 기록, 증량 타이밍, 운동 간격, 그래프는 전부 돼요.</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="setSheet" hidden>
+  <div class="panel" role="dialog" aria-label="설정">
+    <header><h2>설정</h2><button class="ic" id="closeSet" aria-label="닫기">×</button></header>
+    <h3 class="h3">저장 위치</h3>
+    <p class="s2" id="setWhere">기기마다 따로 정해요. 지금 보고 있는 이 기기의 설정이에요.</p>
+    <div class="opts" id="syncOpts">
+      <button class="opt" data-sync="0"><b>이 기기에만 저장</b><span>이 브라우저에만 남아요. 다른 기기에서는 안 보이고, 브라우저 데이터를 지우면 사라질 수 있어요.</span></button>
+      <button class="opt" data-sync="1"><b>계정과 동기화</b><span>이 기기에도 저장하면서 내 Claude 계정에도 올려요. 동기화를 켠 다른 기기들과 기록이 합쳐져요.</span></button>
+    </div>
+    <p class="s2" id="setInfo"></p>
+    <div id="instBox" hidden>
+      <h3 class="h3">앱으로 설치</h3>
+      <p class="s2">이 기기에 앱으로 설치하면 앱 목록에 아이콘이 생기고, 주소창 없이 열리고, 인터넷이 없어도 기록할 수 있어요.</p>
+      <button id="instGo" class="instb">이 기기에 설치하기</button>
+    </div>
+    <h3 class="h3">백업</h3>
+    <p class="s2">기록을 파일로 저장해 두면 기기를 바꾸거나 다른 버전으로 옮길 때 불러올 수 있어요. 불러오면 지금 기록과 합쳐져요.</p>
+    <div class="bk"><button id="bkOut">백업 파일 저장</button><label class="bkin" tabindex="0">백업 불러오기<input type="file" id="bkIn" accept=".json,application/json" hidden></label></div>
+    <h3 class="h3">Claude 연결</h3>
+    <div class="opts" id="aiOpts">
+      <button class="opt" data-ai="0"><b>연결 안 함</b><span>기록, 증량 타이밍, 운동 간격, 그래프는 그대로 다 돼요. "Claude에게 물어보기"만 빠져요.</span></button>
+      <button class="opt" data-ai="1"><b>Claude 연결</b><span id="aiDesc"></span></button>
+    </div>
+    <div id="keyBox" hidden>
+      <label class="s2" for="keyIn" style="display:block;margin-top:12px">Anthropic API 키 (console.anthropic.com에서 발급)</label>
+      <input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
+      <label class="s2" for="modelIn" style="display:block;margin-top:8px">모델</label>
+      <select id="modelIn">
+        <option value="claude-haiku-5-5">Haiku 5.5 · 가장 저렴하고 빠름</option>
+        <option value="claude-sonnet-5-5">Sonnet 5.5 · 균형</option>
+        <option value="claude-opus-5-5">Opus 5.5 · 가장 꼼꼼함</option>
+      </select>
+      <p class="s2">키는 이 기기 브라우저에만 저장되고, 추천을 받을 때만 Anthropic으로 직접 보내요. 요금은 키 주인 계정에 쓴 만큼 나가요. 공용 기기에서는 넣지 마세요.</p>
+    </div>
+  </div>
+</div>
+
+<div class="timer" id="timer" hidden>
+  <div class="wrap">
+    <span id="tLeft" class="num">휴식</span>
+    <span id="tPre"></span>
+    <span class="sp"></span>
+    <button id="tStart">시작</button>
+  </div>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+{
+const PRESETS={
+  '가슴':['벤치프레스','인클라인 벤치프레스','덤벨 벤치프레스','딥스','펙덱 플라이','케이블 플라이'],
+  '등':['랫풀다운','V바 랫풀다운','원암 랫풀다운','스트레이트 암 풀다운','원암 덤벨 로우','시티드 케이블 로우','바벨 로우','풀업'],
+  '어깨':['오버헤드프레스','사이드 레터럴 레이즈','케이블 레터럴 레이즈','리버스 펙덱','페이스풀','덤벨 숄더프레스'],
+  '삼두':['케이블 푸쉬다운','케이블 오버헤드 익스텐션','클로즈그립 벤치프레스','스컬크러셔','덤벨 오버헤드 익스텐션'],
+  '이두':['바벨컬','인클라인 덤벨 컬','베이지안 컬','해머컬','프리처 컬'],
+  '하체':['스쿼트','데드리프트','루마니안 데드리프트','레그프레스','레그 익스텐션','레그 컬'],
+};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const DOW='일월화수목금토';
+const FEEL=[['easy','여유 있음'],['ok','딱 맞음'],['hard','버거움'],['pain','찌릿·통증']];
+const SF={easy:'여유',ok:'적당',hard:'힘듦',pain:'찌릿'},SFD={easy:'3회+ 더',ok:'1~2회 더',hard:'한계',pain:'통증'};
+const fmtS=s=>{const d=parse(s);return (d.getMonth()+1)+'/'+d.getDate()+'('+DOW[d.getDay()]+')'};
+const fmtD=s=>{const d=parse(s);return (d.getMonth()+1)+'/'+d.getDate()+' ('+DOW[d.getDay()]+')'};
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const inClaude=!!(window.claude&&window.claude.use);
+/* ---------- installable app (outside Claude only) ---------- */
+let installEvt=null;
+if(!inClaude&&location.protocol.startsWith('http')){
+  for(const [rel,href] of [['manifest','manifest.webmanifest'],['apple-touch-icon','apple-touch-icon.png']]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;const b=document.getElementById('instBox');if(b)b.hidden=false});
+  addEventListener('appinstalled',()=>{installEvt=null;const b=document.getElementById('instBox');if(b)b.hidden=true});
+}
+let aiOn=ls.get('wlog.ai',inClaude),apiKey=ls.get('wlog.key',''),aiModel=ls.get('wlog.model','claude-haiku-5-5');
+let uid=null,isOwner=false,prof=ls.get('wlog.profile',null);
+const P=()=>'data/users/'+uid,wdoc=id=>P()+'/'+id,mdoc=n=>P()+'/lists/meta/'+n;
+let db=null,dbApi=null,unsub=null,syncOn=ls.get('wlog.sync',null);
+const W=new Map();
+let custom=[];
+let cur=ymd(new Date());
+let model={date:cur,items:[]};
+let dirty=false,saving=null,qt=0,revBusy=false;
+
+const status=t=>$('#status').textContent=t;
+let tt=0;const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,1800)};
+
+function loadModel(){model=clone(W.get('w'+cur)||{date:cur,items:[]});model.date=cur}
+const lock=on=>{$('#p-log').classList.toggle('lock',on)};
+
+/* ---------- saving ---------- */
+const saveLocal=()=>ls.set('wlog.v1',[...W.values()]);
+const stLabel=()=>db?'동기화 · 저장됨':'이 기기 · 저장됨';
+function queueSave(){dirty=true;status('저장 중…');clearTimeout(qt);qt=setTimeout(flush,500)}
+async function flush(){
+  clearTimeout(qt);
+  if(saving){await saving;if(dirty)return flush();return}
+  if(!dirty)return;
+  dirty=false;
+  const m=clone(model),id='w'+m.date;
+  saving=(async()=>{
+    try{
+      m.updated=Date.now();W.set(id,m);saveLocal();
+      if(db)await db.doc(wdoc(id)).set(m);
+      status(stLabel());
+      renderSide();
+    }catch(e){dirty=true;status('이 기기엔 저장 · 동기화 재시도 중');setTimeout(flush,3000)}
+  })();
+  await saving;saving=null;
+  if(dirty)flush();
+}
+
+/* ---------- log editor ---------- */
+function prevOf(name,before){
+  let best=null;
+  for(const w of W.values()){
+    if(w.date>=before)continue;
+    const it=(w.items||[]).find(x=>x.name===name);
+    if(it&&(!best||w.date>best.date))best={date:w.date,sets:it.sets||[],feel:it.feel||''};
+  }
+  return best;
+}
+function itemHTML(it,i){
+  const p=prevOf(it.name,model.date);
+  const ps=p?p.sets.filter(s=>s.w!==''||s.r!=='').map(s=>esc(s.w||0)+'×'+esc(s.r||0)).join(', '):'';
+  return `<article class="ex" data-i="${i}">
+<header><h3>${esc(it.name)}</h3><button class="ic" data-act="del-ex" aria-label="${esc(it.name)} 삭제">×</button></header>
+${p?`<p class="prev num">지난번 ${fmtD(p.date)} (${dayDiff(p.date,model.date)}일 만) · ${ps||'기록 없음'}</p>`:'<p class="prev">처음 하는 운동 · 목표 '+rule(it.name).lo+'~'+rule(it.name).hi+'회 무게로 시작</p>'}
+${(g=>g?`<div class="goal ${g.st}"><div><span class="badge">${GLAB[g.st]}</span><b class="num">${g.st==='ready'&&g.up?'올려도 돼요 · '+wr(g.up)+' (아니면 '+wr(g.keep)+' 유지)':'다음 목표 '+wr(g.keep)}</b><small>${esc(g.why)}</small></div><div class="gb"><button data-act="goal" data-k="keep">${g.up&&g.st!=='progress'?'유지로 채우기':'목표대로 채우기'}</button>${g.up?`<button data-act="goal" data-k="up" class="${g.st==='ready'?'hot':''}">${wr(g.up)} 증량</button>`:''}</div></div>`:'')(nextGoal(it.name,model.date))}
+<div class="sh"><span style="text-align:center">세트</span><span style="text-align:center">kg</span><span style="text-align:center">회</span><span></span><span style="text-align:center">느낌</span><span></span></div>
+${(L=>it.sets.map((s,j)=>`<div class="set${s.done?' done':''}" data-s="${j}"><span class="n num">${j+1}</span><input class="num" inputmode="decimal" data-f="w" value="${esc(s.w)}" aria-label="${j+1}세트 무게"><input class="num" inputmode="numeric" data-f="r" value="${esc(s.r)}" aria-label="${j+1}세트 횟수"><button class="ck" data-act="done" aria-label="${j+1}세트 완료" aria-pressed="${!!s.done}">✓</button><button class="sf ${s.f||''}" data-act="sfeel" aria-label="${j+1}세트 느낌: ${s.f?SF[s.f]:'선택 안 함'}">${s.f?SF[s.f]:'느낌'}</button><button class="ic" data-act="del-set" aria-label="${j+1}세트 삭제">−</button></div>${j===L?nsaHTML(it,j):''}`).join(''))(it.sets.reduce((a,s,j)=>s.f&&num(s.r)>0?j:a,-1))}
+<div class="fbw">${fbHTML(it)}</div>
+<div class="row"><button class="add" data-act="add-set">+ 세트</button><input class="note" data-f="note" placeholder="메모 (예: 치팅 20회)" value="${esc(it.note)}" aria-label="메모"></div>
+</article>`;
+}
+let cmpSel={},cmpOpen=false;
+const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
+const sgn=n=>n>0?'+'+n.toLocaleString():n.toLocaleString();
+function sim(w){const A=new Set(model.items.map(x=>x.name)),P=new Set(model.items.map(x=>partOf(x.name)));let s=0;for(const x of w.items){if(A.has(x.name))s+=10;else if(P.has(partOf(x.name)))s+=1}return s}
+function renderCmp(){
+  const box=$('#cmp');
+  if(!model.items.length){box.hidden=true;return}
+  const C=sorted().filter(w=>w.date<model.date);
+  if(!C.length){box.hidden=false;box.innerHTML='<h3>지난 운동과 비교</h3><p class="cnote">이전 기록이 생기면 여기서 오늘 볼륨과 비교해 줘요.</p>';return}
+  const best=C.slice().sort((a,b)=>sim(b)-sim(a)||b.date.localeCompare(a.date))[0];
+  let sel=cmpSel[model.date];if(!sel||!C.some(w=>w.date===sel))sel=best.date;
+  const P=C.find(w=>w.date===sel);
+  const tv=Math.round(vol(model.items.flatMap(x=>x.sets))),pv=Math.round(vol(P.items.flatMap(x=>x.sets)));
+  const ts=model.items.reduce((a,x)=>a+x.sets.filter(s=>num(s.r)>0).length,0),ps=P.items.reduce((a,x)=>a+x.sets.filter(s=>num(s.r)>0).length,0);
+  const d=tv-pv,pc=pct(tv,pv),cls=d>0?'p':d<0?'m':'z';
+  const names=[...new Set([...model.items.map(x=>x.name),...P.items.map(x=>x.name)])];
+  const rows=names.map(n=>{const a=model.items.find(x=>x.name===n),b=P.items.find(x=>x.name===n);return {n,a:a?Math.round(vol(a.sets)):null,b:b?Math.round(vol(b.sets)):null}});
+  const mx=Math.max(1,...rows.flatMap(r=>[r.a||0,r.b||0]));
+  const sh=rows.filter(r=>r.a!=null&&r.b!=null),sa=sh.reduce((x,r)=>x+r.a,0),sb=sh.reduce((x,r)=>x+r.b,0);
+  const opt=w=>`<option value="${esc(w.date)}"${w.date===sel?' selected':''}>${fmtD(w.date)} · ${esc(partsOf(w).join('·'))}${w===best?' (가장 비슷함)':''}</option>`;
+  box.hidden=false;
+  box.innerHTML=`<h3>지난 운동과 비교</h3>
+<select id="cmpSel" aria-label="비교할 날짜">${C.slice(0,30).map(opt).join('')}</select>
+<div class="cv"><div><small>오늘 총 볼륨</small><b class="num">${tv.toLocaleString()}kg</b><em class="num">${ts}세트</em></div><div><small>${fmtD(P.date)}</small><b class="num">${pv.toLocaleString()}kg</b><em class="num">${ps}세트</em></div></div>
+<p class="chg ${cls} num">${d===0?'볼륨이 같아요':`${sgn(d)}kg${pc!=null?` (${pc>0?'+':''}${pc}%)`:''} ${d>0?'늘었어요':'줄었어요'}`}${sh.length&&sh.length<names.length?` · 같은 종목끼리는 ${sgn(sa-sb)}kg`:''}</p>
+<details class="cd"${cmpOpen?' open':''}><summary>종목별로 보기</summary>${rows.map(r=>{const dd=r.a!=null&&r.b!=null?r.a-r.b:null,c=dd==null?'z':dd>0?'p':dd<0?'m':'z';
+  return `<div class="cr"><span class="nm">${esc(r.n)}</span><span class="df ${c} num">${dd==null?(r.a==null?'오늘 안 함':'새 종목'):dd===0?'같음':sgn(dd)+'kg'}</span><div class="cb"><span><em>오늘</em><i style="width:${(r.a||0)/mx*100}%"></i><b class="num">${r.a!=null?r.a.toLocaleString()+'kg':'-'}</b></span><span class="o"><em>그날</em><i style="width:${(r.b||0)/mx*100}%"></i><b class="num">${r.b!=null?r.b.toLocaleString()+'kg':'-'}</b></span></div></div>`}).join('')}
+<p class="cnote">볼륨 = 세트마다 무게 × 횟수를 더한 값이에요. 세트 수가 다르면 총 볼륨도 달라지니, 같은 종목끼리 비교도 같이 보세요.</p></details>`;
+  box.querySelector('.cd').ontoggle=e=>{cmpOpen=e.target.open};
+  $('#cmpSel').onchange=e=>{cmpSel[model.date]=e.target.value;renderCmp()};
+}
+function renderSum(){
+  let sets=0,vol=0;
+  for(const it of model.items)for(const s of it.sets){sets++;vol+=num(s.w)*num(s.r)}
+  $('#sum').textContent=model.items.length?`운동 ${model.items.length}개 · ${sets}세트 · 총 볼륨 ${Math.round(vol).toLocaleString()}kg`:'';
+  renderCmp();
+}
+function renderLog(){
+  $('#date').value=cur;
+  $('#list').innerHTML=model.items.length?model.items.map(itemHTML).join(''):`<p class="empty">${fmtD(cur)}에 한 운동을 추가해 보세요.</p>`;
+  $('#delDay').textContent='이 날 기록 지우기';delArm=false;
+  renderSum();renderRev();
+}
+function renderRev(){
+  const on=typeof aiReady==='function'&&aiReady()&&model.items.length>0;
+  $('#rev').hidden=!on;if(!on)return;
+  if(revBusy)return;
+  const r=model.review;
+  $('#revOut').hidden=!(r&&r.text);$('#revOut').textContent=r&&r.text||'';
+  $('#revMeta').textContent=r&&r.at?new Date(r.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})+'에 받은 평가 · 기록을 바꿨다면 다시 받아 보세요':'';
+  $('#revGo').textContent=r&&r.text?'다시 평가받기':'오늘 운동 평가받기';
+}
+$('#list').addEventListener('input',e=>{
+  const t=e.target,f=t.dataset.f;if(!f)return;
+  const it=model.items[+t.closest('.ex').dataset.i];
+  if(f==='note')it.note=t.value;
+  else it.sets[+t.closest('.set').dataset.s][f]=t.value;
+  const fw=t.closest('.ex').querySelector('.fbw');if(fw)fw.innerHTML=fbHTML(it);
+  renderSum();queueSave();
+});
+$('#list').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const i=+b.closest('.ex').dataset.i,it=model.items[i],act=b.dataset.act;
+  if(act==='add-set'){
+    const l=it.sets[it.sets.length-1];
+    it.sets.push({w:l?l.w:'',r:l?l.r:'',done:false});
+    renderLog();queueSave();
+    const ins=document.querySelectorAll(`.ex[data-i="${i}"] .set:last-of-type input`);
+    if(ins[0])ins[0].focus();
+    return;
+  }
+  if(act==='goal'){const g=nextGoal(it.name,model.date);const x=g&&(b.dataset.k==='up'&&g.up?g.up:g.keep);if(x){for(const s of it.sets){s.w=String(x.w);s.r=String(x.r)}renderLog();queueSave();if(b.dataset.k==='up')toast('증량! 자세가 무너지면 바로 이전 무게로')}return}
+  if(act==='feel'){it.feel=it.feel===b.dataset.v?'':b.dataset.v;for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x.dataset.v===it.feel);queueSave();return}
+  if(act==='del-ex'){model.items.splice(i,1);renderLog();queueSave();return}
+  if(act==='nsa'){
+    const j=+b.closest('.nsa').dataset.s,a=nsa(it,j),o=a&&a.O[+b.dataset.o];if(!o)return;
+    if(j+1>=it.sets.length){const l=it.sets[j];it.sets.push({w:l.w,r:l.r,done:false})}
+    const n=it.sets[j+1];if(o.w!=null)n.w=String(o.w);if(o.r!=null)n.r=String(o.r);
+    renderLog();queueSave();toast((j+2)+'세트에 적용했어요');return;
+  }
+  if(act==='sfv'){
+    const c=b.closest('.sfc'),j=+c.dataset.s,s=it.sets[j],v=b.dataset.v;
+    s.f=s.f===v?'':v;
+    const row=c.previousElementSibling,sb=row.querySelector('.sf');
+    sb.className='sf '+(s.f||'');sb.textContent=s.f?SF[s.f]:'느낌';sb.setAttribute('aria-label',(j+1)+'세트 느낌: '+(s.f?SF[s.f]:'선택 안 함'));
+    c.remove();queueSave();
+    const y=scrollY;renderLog();scrollTo(0,y);
+    if(s.f==='pain')toast('찌릿하면 이 무게는 오늘 그만, 한 단계 낮춰요');
+    return;
+  }
+  const row=b.closest('.set'),j=+row.dataset.s;
+  if(act==='del-set'){it.sets.splice(j,1);renderLog();queueSave();return}
+  if(act==='done'){
+    const s=it.sets[j];s.done=!s.done;
+    row.classList.toggle('done',s.done);b.setAttribute('aria-pressed',s.done);
+    queueSave();
+    if(s.done){startTimer();if(!s.f)openSfc(row,j)}
+  }
+  if(act==='sfeel'){const o=row.nextElementSibling;if(o&&o.classList.contains('sfc')){o.remove();return}openSfc(row,j)}
+});
+function openSfc(row,j){
+  for(const o of document.querySelectorAll('.sfc'))o.remove();
+  const it=model.items[+row.closest('.ex').dataset.i],cur=it.sets[j].f;
+  row.insertAdjacentHTML('afterend',`<div class="sfc" data-s="${j}" role="group" aria-label="${j+1}세트 느낌">${Object.keys(SF).map(k=>`<button data-act="sfv" data-v="${k}" aria-pressed="${cur===k}">${SF[k]}<small>${SFD[k]}</small></button>`).join('')}</div>`);
+}
+function sessFb(it){
+  const S=it.sets.map((s,j)=>({j,w:num(s.w),r:num(s.r),f:s.f})).filter(x=>x.r>0&&x.f);
+  if(!S.length)return null;
+  const {lo,hi}=rule(it.name),n=x=>x.j+1;
+  const pain=S.filter(x=>x.f==='pain');
+  if(pain.length)return {t:'pain',m:`${pain.map(n).join(', ')}세트(${pain[0].w}kg)에서 찌릿했어요 · 이 무게는 오늘 그만하고 한 단계 낮추거나 다른 종목으로 바꿔요. 다음에도 같은 곳이 찌릿하면 진료받아 보세요.`};
+  const partial=S.length<it.sets.filter(x=>num(x.r)>0).length;
+  if(S.every(x=>x.f==='easy'))return {t:'up',m:partial?`지금까지 세트가 여유 있었어요 · 남은 세트는 위 추천대로 무게나 횟수를 올려서 1~2회 남는 강도로 맞춰요.`:`모든 세트가 여유 있었어요 · 근성장엔 조금 가벼운 강도예요. 다음엔 증량하거나 횟수를 늘려서 1~2회 남는 정도로 맞춰요.`};
+  const k=S.findIndex(x=>x.f==='hard');
+  if(k<0)return {t:'ok',m:`전체적으로 적당했어요 · 근성장에 딱 좋은 강도예요. 같은 무게로 횟수를 늘려가요.`};
+  const h=S[k],before=S.slice(0,k),after=S.slice(k),drop=after.filter(x=>x.r<lo);
+  if(k===0){
+    if(drop.length)return {t:'down',m:`1세트부터 한계였고 ${drop.map(n).join(', ')}세트는 ${lo}회보다 적었어요 · 무게가 무거운 편이에요. 다음엔 5~10% 낮춰서 모든 세트 ${lo}회 이상 채워요.`};
+    return {t:'ok',m:`처음부터 한계까지 했어요 · 강도는 충분해요. 1~2회 남기는 정도로 해도 효과는 비슷하고 회복이 빨라요.`};
+  }
+  let m=`${n(before[before.length-1])}세트까지는 ${before.every(x=>x.f==='easy')?'여유':'괜찮았고'}${before.every(x=>x.f==='easy')?' 있었고':''}, ${n(h)}세트부터 힘들어졌어요.`;
+  if(drop.length)m+=` ${drop.map(n).join(', ')}세트는 ${lo}회 아래로 떨어졌어요 · 그 세트 전에 휴식을 30초~1분 늘리거나, 힘들어진 세트부터 무게를 5~10% 낮춰서 ${lo}회 이상 채워요.`;
+  else if(after.length>=3)m+=` 힘들어진 뒤 세트가 ${after.length}개예요 · 한계 세트는 1~2개면 충분해서, 나머지는 줄여도 효과는 비슷하고 회복이 빨라요.`;
+  else m+=` 그래도 ${lo}회 이상을 지켰으니 지금 세트 수와 강도가 딱 맞아요.`;
+  return {t:'fatigue',m};
+}
+function painWs(name){
+  const t=new Date();t.setDate(t.getDate()-60);const from=ymd(t),P=new Set();
+  for(const w of allW())if(w.date>=from)for(const x of w.items)if(x.name===name)for(const s of x.sets)if(s.f==='pain'&&num(s.w))P.add(num(s.w));
+  return [...P];
+}
+function partWeek(k){
+  const t=new Date();t.setDate(t.getDate()-6);const a=ymd(t),b=ymd(new Date());let c=0;
+  for(const w of allW())if(w.date>=a&&w.date<=b)for(const it of w.items)if(partOf(it.name)===k)c+=it.sets.filter(s=>num(s.r)>0).length;
+  return c;
+}
+function nsa(it,j){
+  const s=it.sets[j],w=num(s.w),r=num(s.r),f=s.f;if(!f||!r)return null;
+  const {lo,hi}=rule(it.name),inc=stepFor(it.name,w)||2.5,rd=x=>Math.round(x*10)/10;
+  const up=rd(w+inc),down=Math.max(0,rd(w-inc)),pw=painWs(it.name).filter(x=>x>w).sort((a,b)=>a-b)[0],blocked=!!(pw&&up>=pw);
+  const last=j===it.sets.length-1,nx=last?'다음 세트':(j+2)+'세트';
+  const k=partOf(it.name),tg=TGT[k],wk=tg?partWeek(k):0,under=!!tg&&wk<tg[0],over=!!tg&&wk>=tg[1];
+  const wl=x=>x?x+'kg':'맨몸',O=[];
+  if(f==='pain')return {t:'pain',b:`${nx}: ${w?down+'kg로 낮추거나 ':''}오늘은 그만`,m:`${wl(w)}에서 찌릿했어요. 볼륨보다 안전이 먼저예요. 낮춘 무게에서도 찌릿하면 이 종목은 오늘 끝내요.`,O:w?[{l:`${down}kg × ${lo}회`,w:down,r:lo,rec:1}]:[]};
+  if(f==='hard'&&r<lo)return {t:'down',b:`${nx}: ${down}kg × ${lo}회`,m:`한계였는데 ${lo}회보다 적었어요. 무게를 조금 낮춰 횟수를 채우면 오히려 볼륨(무게×횟수)이 커져요. 휴식도 30초~1분 더 쉬어요.`,O:[{l:`${down}kg × ${lo}회`,w:down,r:lo,rec:1}]};
+  if(f==='hard')return {t:'keep',b:last?'마무리 추천':`${nx}: ${wl(w)} × ${r}회 지키기`,m:`한계까지 했어요. 지금 볼륨이 제대로 쌓이는 중이에요. 2~3분 충분히 쉬고 같은 무게로 횟수를 지켜요.${last&&under?` 이번 주 ${k} 세트(${wk}/${tg[0]})는 다음 운동 날에 1세트 더하는 걸로 채워요.`:''}`,O:last?[]:[{l:`${wl(w)} × ${r}회`,w:w||null,r,rec:1}]};
+  const atTop=r>=hi;let m;
+  if(f==='easy'){
+    if(atTop&&!blocked&&w)O.push({l:`${up}kg × ${Math.max(lo,Math.min(hi,r-2))}회`,w:up,r:Math.max(lo,Math.min(hi,r-2)),rec:1});
+    O.push({l:`${wl(w)} × ${r+2}회`,w:w||null,r:r+2,rec:!O.length});
+    if(!atTop&&!blocked&&w)O.push({l:`${up}kg × ${r}회`,w:up,r});
+    m=atTop?`범위 위쪽(${hi}회)을 여유 있게 했어요. 무게를 올려서 볼륨을 키울 타이밍이에요.`:`여유가 있어요. 아직 범위(${lo}~${hi}회) 안이라 횟수를 먼저 늘리는 게 안전하게 볼륨을 키워요. 자신 있으면 무게를 올려도 돼요.`;
+    if(blocked)m+=` ${pw}kg는 예전에 찌릿했던 무게라 무게 대신 횟수로 늘려요.`;
+  }else{
+    if(atTop&&!blocked&&w)O.push({l:`${up}kg × ${lo}회`,w:up,r:lo,rec:1});
+    const rr=Math.min(hi+(atTop?2:0),r+1);
+    O.push({l:`${wl(w)} × ${rr}회`,w:w||null,r:rr,rec:!O.length});
+    m=atTop?'범위 위쪽을 채웠어요. 다음 세트는 무게를 올려 봐요.':'적당해요. 같은 무게로 1회 더가 지금 볼륨을 늘리는 가장 좋은 방법이에요.';
+    if(blocked&&atTop)m+=` ${pw}kg는 예전에 찌릿했던 무게라 횟수로 늘려요.`;
+  }
+  let b;
+  if(last){
+    for(const o of O){o.l='+ 세트: '+o.l;o.rec=0}
+    if(f==='ok'&&!atTop)m='적당해요. 다음 세트를 한다면 같은 무게로 1회 더 노려요.';
+    if(over){b='마무리 추천';m+=` 이번 주 ${k}는 벌써 ${wk}세트라 충분해요. 세트를 더하기보다 다음 날 무게·횟수로 늘려요.`}
+    else if(under||f==='easy'){O[0].rec=1;b='1세트 더 추천';m+=under?` 이번 주 ${k} 세트가 ${wk}/${tg[0]}로 목표보다 적어요. 1세트 더하는 게 볼륨에 가장 효과적이에요.`:' 여유가 있으니 1세트 더해서 볼륨을 채워도 좋아요.'}
+    else b='마무리해도 좋아요 · 여유 있으면 1세트 더';
+  }else{const rc=O.find(o=>o.rec);b=`${nx}: ${rc?rc.l:''}`}
+  const rc=O.find(o=>o.rec);
+  return {t:rc&&rc.w&&rc.w>w?'up':'keep',b,m,O};
+}
+function nsaHTML(it,j){
+  const a=nsa(it,j);if(!a)return '';
+  return `<div class="nsa ${a.t}" data-s="${j}"><b>${esc(a.b)}</b><span>${esc(a.m)}</span>${a.O.length?`<div class="nob">${a.O.map((o,x)=>`<button data-act="nsa" data-o="${x}" class="${o.rec?'rec':''}">${esc(o.l)}</button>`).join('')}</div>`:''}</div>`;
+}
+function fbHTML(it){const f=sessFb(it);return f?`<p class="fb ${f.t}"><b>오늘 피드백</b>${esc(f.m)}</p>`:''}
+async function goDate(d){
+  if(!d||d===cur)return;
+  if(revBusy&&revAb){revAb.abort();revBusy=false;$('#revGo').disabled=false}
+  await flush();
+  cur=d;loadModel();renderLog();
+}
+$('#date').addEventListener('change',e=>goDate(e.target.value));
+const shift=n=>{const d=parse(cur);d.setDate(d.getDate()+n);goDate(ymd(d))};
+$('#prevD').onclick=()=>shift(-1);
+$('#nextD').onclick=()=>shift(1);
+let delArm=false;
+$('#delDay').onclick=()=>{
+  if(!model.items.length)return;
+  if(!delArm){delArm=true;$('#delDay').textContent='한 번 더 누르면 지워져요';return}
+  model.items=[];renderLog();queueSave();toast('이 날 기록을 지웠어요');
+};
+$('#copy').onclick=async()=>{
+  if(!model.items.length)return toast('복사할 기록이 없어요');
+  const txt=fmtD(cur)+' 운동\n'+model.items.map(it=>'- '+it.name+': '+it.sets.map(s=>(s.w||0)+'kg×'+(s.r||0)).join(', ')+(it.note?' ('+it.note+')':'')).join('\n');
+  try{await navigator.clipboard.writeText(txt);toast('복사했어요')}catch(e){toast('복사할 수 없는 환경이에요')}
+};
+
+/* ---------- picker ---------- */
+let part='가슴';
+function allParts(){return custom.length?{...PRESETS,'내 운동':custom}:PRESETS}
+function renderPick(){
+  const P=allParts();if(!P[part])part='가슴';
+  $('#parts').innerHTML=Object.keys(P).map(k=>`<button type="button" data-p="${esc(k)}" aria-pressed="${k===part}">${esc(k)}</button>`).join('');
+  const have=new Set(model.items.map(x=>x.name));
+  $('#picks').innerHTML=P[part].map(n=>`<button type="button" data-n="${esc(n)}">${esc(n)}${have.has(n)?' ✓':''}</button>`).join('');
+}
+const openPick=()=>{renderPick();$('#sheet').hidden=false};
+const closePick=()=>{$('#sheet').hidden=true;$('#openPick').focus()};
+$('#openPick').onclick=openPick;
+$('#closePick').onclick=closePick;
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closePick()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closePick()});
+$('#parts').onclick=e=>{const b=e.target.closest('[data-p]');if(b){part=b.dataset.p;renderPick()}};
+function addEx(name){
+  const p=prevOf(name,cur);
+  const g=nextGoal(name,cur);
+  const sets=p&&p.sets.length?p.sets.map(s=>g?{w:String(g.keep.w),r:String(g.keep.r),done:false}:{w:s.w,r:s.r,done:false}):[{w:'',r:'',done:false}];
+  const pk=partOf(name),pt=TGT[pk];let extra=false;
+  if(pt&&p&&sets.length&&partWeek(pk)+sets.length<pt[0]&&sets.length<5){sets.push({...sets[sets.length-1],done:false,f:''});extra=true}
+  model.items.push({name,note:'',sets});
+  renderLog();queueSave();$('#sheet').hidden=true;
+  if(extra)toast(`이번 주 ${pk} 세트가 부족해서 1세트 늘려 뒀어요`);
+  const last=document.querySelector('.ex:last-of-type');if(last)last.scrollIntoView({block:'center'});
+}
+$('#picks').onclick=e=>{const b=e.target.closest('[data-n]');if(b)addEx(b.dataset.n)};
+$('#custForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const n=$('#custIn').value.trim();if(!n)return;
+  $('#custIn').value='';
+  const known=Object.values(PRESETS).flat();
+  if(!known.includes(n)&&!custom.includes(n)){
+    custom.push(n);
+    ls.set('wlog.custom',custom);
+    if(db){try{await db.doc(mdoc('custom')).set({names:custom})}catch(err){}}
+  }
+  addEx(n);
+});
+
+/* ---------- calendar ---------- */
+const PC={'가슴':'#e5484d','등':'#2448f0','어깨':'#e8890c','삼두':'#8b5cf6','이두':'#0e9a9a','하체':'#3f8f3a','기타':'#6b7280'};
+const partOf=n=>{for(const k in PRESETS)if(PRESETS[k].includes(n))return k;return '기타'};
+const partsOf=w=>[...new Set(w.items.map(x=>partOf(x.name)))].sort((a,b)=>Object.keys(PC).indexOf(a)-Object.keys(PC).indexOf(b));
+function sorted(){return [...W.values()].filter(w=>w.items&&w.items.length).sort((a,b)=>b.date.localeCompare(a.date))}
+let calY,calM;{const d=parse(cur);calY=d.getFullYear();calM=d.getMonth()}
+function renderCal(){
+  $('#mTitle').textContent=calY+'년 '+(calM+1)+'월';
+  const first=new Date(calY,calM,1),days=new Date(calY,calM+1,0).getDate(),td=ymd(new Date());
+  let h=[...DOW].map(c=>`<div class="dw">${c}</div>`).join('');
+  for(let i=0;i<first.getDay();i++)h+='<div class="day out"></div>';
+  for(let d=1;d<=days;d++){
+    const ds=calY+'-'+pad(calM+1)+'-'+pad(d),w=W.get('w'+ds),has=w&&w.items&&w.items.length;
+    const ps=has?partsOf(w):[];
+    const cls=['day',has?'has':'',ds===td?'today':'',new Date(calY,calM,d).getDay()===0?'sun':''].join(' ');
+    h+=`<button class="${cls}" data-d="${ds}" aria-label="${calM+1}월 ${d}일${has?', '+ps.join(' '):''}"><b class="num">${d}</b>${ps.slice(0,3).map(p=>`<span class="tag" style="background:${PC[p]}">${p}</span>`).join('')}${ps.length>3?`<span class="more">+${ps.length-3}</span>`:''}</button>`;
+  }
+  $('#cal').innerHTML=h;
+  $('#legend').innerHTML=Object.keys(PC).map(k=>`<li><i style="background:${PC[k]}"></i>${k}</li>`).join('');
+  const pre=calY+'-'+pad(calM+1)+'-',L=sorted().filter(w=>w.date.startsWith(pre));
+  $('#mstat').innerHTML=L.length?`이번 달 <b class="num">${L.length}일</b> 운동했어요`:'이 달에는 아직 기록이 없어요. 날짜를 눌러 기록해 보세요.';
+  $('#hist').innerHTML=L.map(w=>{
+    let sets=0,vol=0;for(const it of w.items)for(const s of it.sets){sets++;vol+=num(s.w)*num(s.r)}
+    return `<li><button data-d="${esc(w.date)}"><b>${fmtD(w.date)}</b><small class="num">${w.items.length}종목 · ${sets}세트 · ${Math.round(vol).toLocaleString()}kg</small><p>${w.items.map(x=>esc(x.name)).join(', ')}</p></button></li>`;
+  }).join('');
+}
+const openDay=e=>{const b=e.target.closest('[data-d]');if(b){tab('log');goDate(b.dataset.d)}};
+$('#cal').onclick=openDay;
+$('#hist').onclick=openDay;
+const shiftM=n=>{calM+=n;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}renderCal()};
+$('#prevM').onclick=()=>shiftM(-1);
+$('#nextM').onclick=()=>shiftM(1);
+
+/* ---------- graph ---------- */
+let met='top';
+const MET={top:['최고 중량','kg'],e1rm:['추정 1RM','kg'],vol:['볼륨','kg']};
+function val(it,m){
+  let v=0;
+  for(const s of it.sets){const w=num(s.w),r=num(s.r);
+    if(m==='top')v=Math.max(v,w);
+    else if(m==='e1rm'){if(r>0)v=Math.max(v,w*(1+r/30))}
+    else v+=w*r}
+  return Math.round(v*10)/10;
+}
+function renderGraph(){
+  const names=[...new Set(sorted().flatMap(w=>w.items.map(x=>x.name)))];
+  const sel=$('#gEx'),keep=sel.value;
+  const parts=[...new Set(sorted().flatMap(w=>w.items.map(x=>partOf(x.name))))];
+  sel.innerHTML=names.length?`<optgroup label="하루 총 볼륨"><option value="__all">전체 · 하루 총 볼륨</option>${parts.map(k=>`<option value="__p:${esc(k)}">${esc(k)} · 하루 볼륨</option>`).join('')}</optgroup><optgroup label="종목">${names.map(n=>`<option>${esc(n)}</option>`).join('')}</optgroup>`:'<option value="">기록이 없어요</option>';
+  if([...sel.options].some(o=>o.value===keep))sel.value=keep;
+  const name=sel.value;
+  if(name.startsWith('__')){
+    $('#gMet').hidden=true;
+    const pk=name==='__all'?null:name.slice(4);
+    const pts=sorted().reverse().map(w=>{const its=w.items.filter(x=>!pk||partOf(x.name)===pk);return its.length?{d:w.date,v:Math.round(vol(its.flatMap(x=>x.sets))),n:its.reduce((a,x)=>a+x.sets.filter(s=>num(s.r)>0).length,0)}:null}).filter(Boolean).slice(-20);
+    if(!pts.length){$('#gHead').innerHTML='';$('#gBars').innerHTML='<p class="empty">기록이 없어요.</p>';return}
+    const max=Math.max(...pts.map(p=>p.v),1),last=pts[pts.length-1],prev=pts[pts.length-2],avg=Math.round(pts.reduce((a,p)=>a+p.v,0)/pts.length);
+    const dd=prev?last.v-prev.v:null;
+    $('#gHead').innerHTML=`<h2 class="num">${last.v.toLocaleString()}kg</h2><p>${pk?esc(pk)+' ':''}하루 볼륨 · 마지막 ${fmtD(last.d)} ${last.n}세트${dd!=null?` · 직전보다 ${sgn(dd)}kg`:''} · 평균 ${avg.toLocaleString()}kg</p>`;
+    $('#gBars').innerHTML=pts.map(p=>`<div class="bar num"><span class="t">${fmtD(p.d).split(' ')[0]}</span><i style="width:${Math.max(2,p.v/max*100)}%"></i><span>${p.v.toLocaleString()}</span></div>`).join('');
+    return;
+  }
+  $('#gMet').hidden=false;
+  const pts=sorted().reverse().map(w=>{const it=w.items.find(x=>x.name===name);return it?{d:w.date,v:val(it,met)}:null}).filter(Boolean).slice(-20);
+  if(!pts.length){$('#gHead').innerHTML='';$('#gBars').innerHTML='<p class="empty">운동을 기록하면 여기서 변화를 볼 수 있어요.</p>';return}
+  const max=Math.max(...pts.map(p=>p.v),1),first=pts[0].v,last=pts[pts.length-1].v,diff=Math.round((last-first)*10)/10;
+  $('#gHead').innerHTML=`<h2 class="num">${last.toLocaleString()}${MET[met][1]}</h2><p>${esc(name)} ${MET[met][0]} · 최근 ${pts.length}회 동안 ${diff>=0?'+':''}${diff.toLocaleString()}${MET[met][1]}</p>`;
+  $('#gBars').innerHTML=pts.map(p=>`<div class="bar num"><span class="t">${fmtD(p.d).split(' ')[0]}</span><i style="width:${Math.max(2,p.v/max*100)}%"></i><span>${p.v.toLocaleString()}</span></div>`).join('');
+}
+$('#gEx').onchange=renderGraph;
+$('#gMet').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;met=b.dataset.m;
+  for(const x of $('#gMet').children)x.setAttribute('aria-pressed',x===b);renderGraph()};
+
+/* ---------- recommendations ---------- */
+const R=(lo,hi,inc)=>({lo,hi,inc});
+const RULE={'벤치프레스':R(6,10,2.5),'인클라인 벤치프레스':R(6,10,2.5),'클로즈그립 벤치프레스':R(6,10,2.5),'오버헤드프레스':R(6,10,2.5),'바벨 로우':R(8,12,2.5),
+'덤벨 벤치프레스':R(8,12,2),'덤벨 숄더프레스':R(8,12,2),'딥스':R(8,12,0),'풀업':R(6,10,0),
+'랫풀다운':R(8,12,2.5),'V바 랫풀다운':R(8,12,2.5),'원암 랫풀다운':R(10,15,2.5),'시티드 케이블 로우':R(8,12,2.5),'원암 덤벨 로우':R(8,12,2),'스트레이트 암 풀다운':R(12,15,2.5),
+'펙덱 플라이':R(10,15,2.5),'케이블 플라이':R(10,15,2.5),
+'사이드 레터럴 레이즈':R(12,20,1),'케이블 레터럴 레이즈':R(12,20,1),'리버스 펙덱':R(15,25,2.5),'페이스풀':R(15,20,2.5),
+'케이블 푸쉬다운':R(10,15,2.5),'케이블 오버헤드 익스텐션':R(10,15,2.5),'스컬크러셔':R(8,12,2.5),'덤벨 오버헤드 익스텐션':R(10,15,2),
+'바벨컬':R(8,12,2.5),'인클라인 덤벨 컬':R(10,15,1),'베이지안 컬':R(10,15,2.5),'해머컬':R(10,12,2),'프리처 컬':R(10,15,2.5),
+'스쿼트':R(6,10,5),'데드리프트':R(5,8,5),'루마니안 데드리프트':R(8,12,5),'레그프레스':R(10,15,10),'레그 익스텐션':R(12,15,5),'레그 컬':R(10,15,5)};
+const rule=n=>RULE[n]||R(8,12,2.5);
+function stepFor(name,w){
+  const base=rule(name).inc;if(!base||!w)return base;
+  const cap=base>=2.5?Math.max(2.5,Math.floor(w*0.1/2.5)*2.5):Math.max(1,Math.round(w*0.1));
+  return Math.min(base,cap);
+}
+const DEF_TGT={'가슴':[10,16],'등':[10,16],'어깨':[10,16],'삼두':[6,12],'이두':[6,12],'하체':[10,16]};
+let TGT=DEF_TGT;
+function nextGoal(name,before){
+  const p=prevOf(name,before);if(!p)return null;
+  const ws=p.sets.map(s=>({w:num(s.w),r:num(s.r),f:s.f||''})).filter(s=>s.r>0);
+  if(!ws.length)return null;
+  const {lo,hi}=rule(name),w=Math.max(...ws.map(s=>s.w)),inc=stepFor(name,w),top=ws.filter(s=>s.w===w),minR=Math.min(...top.map(s=>s.r));
+  const tf=top.map(x=>x.f).filter(Boolean),painS=ws.find(x=>x.f==='pain');
+  const f=painS?'pain':p.feel||(tf.length?(tf.filter(x=>x==='easy').length*2>=top.length&&!tf.includes('hard')?'easy':tf.length===top.length&&tf.every(x=>x==='hard')?'hard':'ok'):'');
+  const fi=ws.findIndex(x=>x.f==='hard'),fatigue=fi>0&&ws[0].r>=lo&&minR<lo;
+  const upW=inc&&w?Math.round((w+inc)*10)/10:0,up=upW?{w:upW,r:lo}:null;
+  if(f==='pain'){
+    const pw=painS?painS.w:w,dw=inc&&pw?Math.max(0,Math.round((pw-inc)*10)/10):pw;
+    return {st:'pain',keep:{w:dw,r:lo},up:null,why:`지난번 ${painS?pw+'kg에서 ':''}찌릿 · 한 단계 낮춰서 자세부터 점검해요. 계속 아프면 쉬고 진료받기`};
+  }
+  if(minR>=hi){
+    if(!up)return {st:'ready',keep:{w,r:hi+2},up:null,why:`모든 세트 ${hi}회 이상 달성 · 반복을 늘리거나 중량을 달아도 되는 타이밍`};
+    if(f==='hard')return {st:'solid',keep:{w,r:hi},up,why:`${hi}회는 채웠지만 버거웠어요 · 같은 무게로 한 번 더 다지고, 여유가 생기면 증량`};
+    return {st:'ready',keep:{w,r:hi},up,why:`${w}kg로 모든 세트 ${hi}회 달성${tf.includes('hard')?' (마지막 쪽은 한계)':''} · 올려도 되겠다 싶으면 증량, 아니면 한 번 더 유지`};
+  }
+  if(f==='easy'&&up&&minR>=hi-2)return {st:'ready',keep:{w,r:Math.min(hi,minR+1)},up,why:`${minR}회를 여유 있게 했어요 · 자세가 확실하면 지금 증량해도 돼요`};
+  if(fatigue)return {st:'below',keep:{w,r:lo},up:null,why:`1세트는 ${ws[0].r}회였는데 ${fi+1}세트부터 힘들어져 ${minR}회까지 떨어졌어요 · 같은 무게로 세트 사이 휴식을 30초~1분 늘려서 모든 세트 ${lo}회 이상`};
+  if(minR<lo)return {st:'below',keep:{w,r:lo},up:null,why:`지난번 ${minR}회 · 같은 무게로 ${lo}회 채우기가 먼저 (계속 안 되면 5~10% 낮추기)`};
+  if(fi>0&&ws[0].r-minR>=2)return {st:'progress',keep:{w,r:Math.min(hi,minR+1)},up:null,why:`${fi+1}세트부터 힘들어져 ${ws[0].r}회 → ${minR}회로 떨어졌어요 · 같은 무게로 휴식을 30초~1분 늘려서 뒤 세트 횟수부터 올려요. 모든 세트 ${hi}회가 되면 증량`};
+  return {st:'progress',keep:{w,r:Math.min(hi,minR+1)},up:null,why:`같은 무게로 세트당 1회씩 더 · 모든 세트 ${hi}회가 되면 증량 타이밍`};
+}
+const wr=x=>(x.w?x.w+'kg':'맨몸')+' × '+x.r+'회';
+const goalTxt=g=>g.st==='ready'&&g.up?wr(g.up)+' 또는 유지 '+wr(g.keep):wr(g.keep);
+const GLAB={ready:'증량 타이밍',solid:'다지기',pain:'통증 주의',below:'무게 유지',progress:'횟수 늘리기'};
+function allW(){const m=new Map(W);if(model.items.length)m.set('w'+model.date,model);else m.delete('w'+model.date);return [...m.values()].filter(w=>w.items&&w.items.length)}
+function renderRec(){
+  const t=new Date();t.setDate(t.getDate()-6);const from=ymd(t),L=allW();
+  const cnt={};for(const k in TGT)cnt[k]=0;
+  for(const w of L)if(w.date>=from&&w.date<=ymd(new Date()))for(const it of w.items){const k=partOf(it.name);if(k in cnt)cnt[k]+=it.sets.filter(s=>num(s.r)>0).length}
+  $('#vols').innerHTML=Object.keys(TGT).map(k=>{
+    const [lo,hi]=TGT[k],c=cnt[k],sc=Math.max(hi*1.25,c);
+    const msg=c<lo?`<strong>${lo-c}세트 더</strong> 하면 목표 범위예요`:c<=hi?`목표 범위 안 · 다음 주에 +1~2세트까지 늘려도 좋아요`:`충분해요 · 회복이 잘 되는지 확인`;
+    return `<div class="vol"><b>${k}</b><div class="track" role="img" aria-label="${k} ${c}세트, 목표 ${lo}~${hi}세트"><span class="z" style="left:${lo/sc*100}%;width:${(hi-lo)/sc*100}%"></span><i style="width:${Math.min(100,c/sc*100)}%;background:${PC[k]}"></i></div><p class="num">${c}세트 / 목표 ${lo}~${hi} · ${msg}</p></div>`;
+  }).join('');
+  const last={};
+  for(const w of L.sort((a,b)=>b.date.localeCompare(a.date)))for(const it of w.items){const k=partOf(it.name);if(!last[k])last[k]={date:w.date,names:[]};if(last[k].date===w.date&&!last[k].names.includes(it.name))last[k].names.push(it.name)}
+  const order=Object.keys(PC).filter(k=>last[k]);
+  const rd=[];for(const k of order){const nd=new Date(parse(last[k].date));nd.setDate(nd.getDate()+1);for(const n of last[k].names){const g=nextGoal(n,ymd(nd));if(g&&g.st==='ready')rd.push(n+(g.up?' '+g.up.w+'kg':''))}}
+  $('#ready').innerHTML=rd.length?`<b>지금 증량 타이밍</b> · ${rd.map(esc).join(', ')}<br><small style="color:var(--mut)">올려도 되겠다 싶을 때만 올리세요. 그날 컨디션이 별로면 유지해도 손해 없어요.</small>`:'<span style="color:var(--mut)">아직 증량 타이밍인 종목이 없어요. 범위 위쪽 횟수를 채우면 여기 떠요.</span>';
+  $('#nexts').innerHTML=order.length?order.map(k=>{
+    const x=last[k],nd=new Date(parse(x.date));nd.setDate(nd.getDate()+1);
+    return `<div class="nx"><h3>${k}<small>마지막 ${fmtD(x.date)}</small></h3><ul>${x.names.map(n=>{const g=nextGoal(n,ymd(nd));return `<li>${g?`<span class="badge${g.st==='ready'?' rd':g.st==='pain'?' pn':''}">${GLAB[g.st]}</span> `:''}${esc(n)} → ${g?`<b class="num">${goalTxt(g)}</b>`:'기록을 더 남기면 계산돼요'}</li>`}).join('')}</ul></div>`;
+  }).join(''):'<p class="empty">운동을 기록하면 부위별 다음 목표가 여기 나와요.</p>';
+}
+/* ---------- intervals ---------- */
+const GAP={'가슴':[2,4],'등':[2,4],'어깨':[2,4],'삼두':[2,4],'이두':[2,4],'하체':[3,5]};
+function dayDiff(a,b){return Math.round((parse(b)-parse(a))/864e5)}
+function gapInfo(){
+  const td=ymd(new Date()),D={};
+  for(const w of allW())if(w.date<=td)for(const it of w.items){const k=partOf(it.name);if(k in GAP)(D[k]=D[k]||new Set()).add(w.date)}
+  const out={};
+  for(const k in GAP){
+    const ds=[...(D[k]||[])].sort();
+    if(!ds.length){out[k]=null;continue}
+    const rec=ds.filter(d=>dayDiff(d,td)<=56),iv=[];
+    for(let i=1;i<rec.length;i++)iv.push(dayDiff(rec[i-1],rec[i]));
+    const last=ds[ds.length-1],since=dayDiff(last,td),[lo,hi]=GAP[k];
+    const avg=iv.length?Math.round(iv.reduce((a,b)=>a+b,0)/iv.length*10)/10:null;
+    let st,msg;
+    if(since===0){st='ok';msg=lo+'일 뒤 '+fmtS(ymd(new Date(Date.now()+lo*864e5)))+'부터 다시 하기 좋아요'}
+    else if(since<lo){st='wait';msg=(lo-since)+'일 뒤 '+fmtS(ymd(new Date(Date.now()+(lo-since)*864e5)))+'부터 하기 좋아요'}
+    else if(since<=hi){st='go';msg='오늘 하기 좋아요'}
+    else {st='late';msg=since+'일째 쉬는 중 · 오늘 하면 좋아요'}
+    out[k]={last,since,avg,iv:iv.slice(-6),st,msg,lo,hi,n:rec.length};
+  }
+  return out;
+}
+const STL={go:'적기',wait:'회복 중',late:'늦음',ok:'오늘 함'};
+function renderGaps(){
+  const G=gapInfo();
+  $('#gaps').innerHTML=Object.keys(GAP).map(k=>{
+    const g=G[k];
+    if(!g)return `<div class="gp"><b>${k}</b><p><small>아직 기록이 없어요</small></p></div>`;
+    const avgTxt=g.avg!=null?`최근 평균 ${g.avg}일 간격${g.avg>g.hi?' · 권장보다 길어요':g.avg<g.lo?' · 권장보다 짧아요':' · 딱 좋아요'}`:'간격을 계산하려면 기록이 두 번 이상 필요해요';
+    return `<div class="gp"><b>${k}</b><div><p><span class="st ${g.st}">${STL[g.st]}</span>${esc(g.msg)}</p><small class="num">마지막 ${fmtD(g.last)} · ${avgTxt}</small>${g.iv.length?`<div class="dots" aria-label="최근 간격">${g.iv.map(d=>`<i class="num${d>=g.lo&&d<=g.hi?' in':''}">${d}일</i>`).join('')}</div>`:''}</div></div>`;
+  }).join('');
+  const go=[],late=[],wait=[];
+  for(const k in G){const g=G[k];if(!g)continue;if(g.st==='go')go.push(k);else if(g.st==='late')late.push(k);else if(g.st==='wait')wait.push(k+'('+(g.lo-g.since)+'일 뒤)')}
+  const chip=k=>`<span class="pt" style="background:${PC[k]}">${k}</span>`;
+  $('#todayPick').innerHTML=Object.values(G).some(Boolean)?
+    `<b>오늘 하기 좋은 부위</b> ${[...late,...go].map(chip).join('')||'<span style="color:var(--mut)">없어요 · 쉬어도 좋은 날</span>'}${wait.length?`<br><b>회복 중</b> <span style="color:var(--mut)">${wait.map(esc).join(', ')}</span>`:''}`:'';
+}
+function renderSide(){renderCal();renderGraph();renderRec();renderGaps()}
+
+/* ---------- ask Claude ---------- */
+let sample=null,aiAb=null;
+const profText=()=>(prof&&prof.text&&prof.text.trim())||'(따로 적은 정보 없음. 기록만 보고 판단해.)';
+function weekCounts(days,endOff){
+  const e=new Date();e.setDate(e.getDate()-endOff);const st=new Date(e);st.setDate(st.getDate()-(days-1));
+  const a=ymd(st),b=ymd(e),c={};for(const k in TGT)c[k]=0;
+  for(const w of allW())if(w.date>=a&&w.date<=b)for(const it of w.items){const k=partOf(it.name);if(k in c)c[k]+=it.sets.filter(s=>num(s.r)>0).length}
+  return Object.entries(c).map(([k,v])=>k+' '+v).join(', ');
+}
+function logText(){
+  const t=new Date();t.setDate(t.getDate()-41);const from=ymd(t);
+  const L=allW().filter(w=>w.date>=from).sort((a,b)=>a.date.localeCompare(b.date));
+  if(!L.length)return '(기록 없음)';
+  return L.map(w=>fmtD(w.date)+' '+w.date.slice(0,4)+'\n'+w.items.map(it=>'- ['+partOf(it.name)+'] '+it.name+': '+it.sets.filter(s=>num(s.r)>0).map(s=>(num(s.w)||'맨몸')+'×'+num(s.r)+(s.f?'('+SF[s.f]+')':'')).join(', ')+(it.feel?' (느낌: '+(FEEL.find(f=>f[0]===it.feel)||['',''])[1]+')':'')+(it.note?' (메모: '+it.note+')':'')).join('\n')).join('\n');
+}
+function buildPrompt(q){
+  const goals=allW().length?[...new Set(allW().flatMap(w=>w.items.map(x=>x.name)))].map(n=>{const g=nextGoal(n,ymd(new Date(Date.now()+864e5)));return g?n+' → ['+GLAB[g.st]+'] '+goalTxt(g):null}).filter(Boolean).join('\n'):'';
+  return `너는 근성장 전문 웨이트 트레이닝 코치야. 아래 사람의 실제 운동 기록을 분석해서 질문에 답해.
+
+[사람 정보]
+${profText()}
+
+[오늘] ${fmtD(ymd(new Date()))} ${ymd(new Date())}
+
+[부위별 주간 목표 세트] ${Object.entries(TGT).map(([k,v])=>k+' '+v[0]+'~'+v[1]).join(', ')}
+[최근 7일 세트] ${weekCounts(7,0)}
+[부위별 간격] ${(G=>Object.keys(GAP).map(k=>G[k]?k+' 마지막 '+G[k].since+'일 전, 평균 '+(G[k].avg??'-')+'일':k+' 기록 없음').join(', '))(gapInfo())} (권장 간격 2~4일, 하체 3~5일)
+[그 전 7일 세트] ${weekCounts(7,7)}
+
+[앱이 이중 진행 규칙으로 계산한 다음 목표]
+${goals||'(없음)'}
+
+[최근 6주 운동 기록] (무게kg×횟수, 괄호는 세트별 느낌: 여유=3회 이상 더 가능, 적당=1~2회 더, 힘듦=한계, 찌릿=통증)
+${logText()}
+
+[질문]
+${q}
+
+답변 규칙:
+- 한국어 존댓말, 친근하고 간결하게.
+- 기록에 있는 실제 숫자를 근거로 구체적인 무게·횟수·세트를 제시해. 종목별로 "종목: 무게kg × 횟수 × 세트" 형식.
+- 앱 계산 목표와 다르게 권하면 이유를 한 줄로.
+- 세트별 느낌을 근거로 강도, 휴식 시간, 세트 수를 피드백해. 예: 뒤 세트에서 힘들어지며 횟수가 떨어지면 휴식 늘리기나 세트 줄이기.
+- 증량은 강요하지 말고 '이런 조건이면 올려도 된다'는 식으로 제안해. 느낌이 '찌릿·통증'인 종목은 증량하지 말고 무게를 낮추거나 자세를 점검하라고 해.
+- 회복이 부족해 보이거나 기록이 떨어지면 솔직하게 말하고 줄이라고 해.
+- 마크다운 기호(#, **, 표)는 쓰지 말고, 짧은 소제목 줄과 "- " 목록만 써.
+- 전체 20줄 안쪽.`;
+}
+async function ask(q){
+  if(!aiReady()||!q.trim())return;
+  if(aiAb)aiAb.abort();aiAb=new AbortController();
+  const out=$('#aiOut'),go=$('#aiGo');
+  out.hidden=false;out.textContent='기록을 분석하는 중…';go.disabled=true;$('#aiMeta').textContent='';
+  try{
+    const r=inClaude?await sample(buildPrompt(q),{signal:aiAb.signal,cache:false,onText:({text})=>{out.textContent=text}}):await apiAsk(buildPrompt(q),aiAb.signal);
+    out.textContent=r.text;
+    const at=Date.now(),rec={q,text:r.text,at};
+    $('#aiMeta').textContent=fmtD(ymd(new Date(at)))+' 받은 추천 · 질문: '+q;
+    ls.set('wlog.advice',rec);
+    if(db){try{await db.doc(mdoc('advice')).set(rec)}catch(e){}}
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    if(e&&e.code==='not_granted'){$('#ai').hidden=true;return}
+    out.textContent=(e&&e.text)||'';
+    $('#aiMeta').textContent=e&&e.code==='rate_limited'?'요청이 많아요. 잠시 뒤에 다시 눌러 주세요.':e&&e.code==='bad_key'?'API 키가 맞지 않아요. 설정에서 확인해 주세요.':e&&e.code==='no_credit'?'API 계정 잔액이나 결제수단을 확인해 주세요.':'추천을 받지 못했어요. 다시 눌러 주세요.';
+  }finally{go.disabled=false}
+}
+$('#aiPre').onclick=e=>{const b=e.target.closest('button');if(b){$('#aiQ').value=b.textContent;ask(b.textContent)}};
+$('#aiGo').onclick=()=>ask($('#aiQ').value||'다음 운동 날 뭘 얼마나 할지 짜줘');
+const aiReady=()=>aiOn&&(inClaude?!!sample:!!apiKey);
+async function apiAsk(prompt,signal){
+  let res;
+  try{res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:aiModel,max_tokens:1500,messages:[{role:'user',content:prompt}]})})}
+  catch(e){if(e.name==='AbortError')throw e;throw {code:'net'}}
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok)throw {code:res.status===401||res.status===403?'bad_key':res.status===429?'rate_limited':res.status===400&&/credit|billing/i.test(JSON.stringify(j))?'no_credit':'err'};
+  return {text:(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('')};
+}
+async function callAI(prompt,onText,signal){
+  if(inClaude)return (await sample(prompt,{signal,cache:false,onText:onText?({text})=>onText(text):undefined})).text;
+  return (await apiAsk(prompt,signal)).text;
+}
+const aiErr=e=>e&&e.code==='rate_limited'?'요청이 많아요. 잠시 뒤에 다시 눌러 주세요.':e&&e.code==='bad_key'?'API 키가 맞지 않아요. 설정에서 확인해 주세요.':e&&e.code==='no_credit'?'API 계정 잔액이나 결제수단을 확인해 주세요.':'평가를 받지 못했어요. 다시 눌러 주세요.';
+const vol=sets=>sets.reduce((a,s)=>a+num(s.w)*num(s.r),0);
+const setTxt=sets=>sets.filter(s=>num(s.r)>0).map(s=>(num(s.w)||'맨몸')+'×'+num(s.r)+(s.f?'('+SF[s.f]+')':'')).join(', ');
+function buildReview(){
+  const d=model.date,G=gapInfo(),today={};
+  for(const it of model.items){const k=partOf(it.name);today[k]=(today[k]||0)+it.sets.filter(s=>num(s.r)>0).length}
+  const items=model.items.map((it,i)=>{
+    const {lo,hi}=rule(it.name),p=prevOf(it.name,d),v=Math.round(vol(it.sets));
+    return `${i+1}. ${it.name} [${partOf(it.name)}, 목표 ${lo}~${hi}회]\n   오늘: ${setTxt(it.sets)||'(기록 없음)'} · 볼륨 ${v}kg${it.note?' · 메모: '+it.note:''}\n   지난번: ${p?fmtD(p.date)+' '+setTxt(p.sets)+' · 볼륨 '+Math.round(vol(p.sets))+'kg':'처음'}`;
+  }).join('\n');
+  return `너는 근성장 전문 웨이트 트레이닝 코치야. 아래는 이 사람이 ${fmtD(d)}에 한 운동이야. 이 하루 운동을 평가해 줘.
+
+[사람 정보]
+${profText()}
+
+[오늘 운동] (무게kg×횟수, 괄호는 세트별 느낌: 여유=3회 이상 더 가능, 적당=1~2회 더, 힘듦=한계, 찌릿=통증)
+${items}
+
+[오늘 총 볼륨] ${Math.round(vol(model.items.flatMap(x=>x.sets)))}kg${(C=>{if(!C.length)return '';const b=C.slice().sort((x,y)=>sim(y)-sim(x)||y.date.localeCompare(x.date))[0];return ' · 가장 비슷한 지난 운동 '+fmtD(b.date)+'('+partsOf(b).join('·')+') '+Math.round(vol(b.items.flatMap(x=>x.sets)))+'kg'})(sorted().filter(w=>w.date<d))}
+[오늘 부위별 세트] ${Object.entries(today).map(([k,v])=>k+' '+v).join(', ')}
+[최근 7일 부위별 세트(오늘 포함)] ${Object.keys(TGT).map(k=>k+' '+partWeek(k)+'/'+TGT[k][0]+'~'+TGT[k][1]).join(', ')}
+[부위별 직전 운동 간격] ${Object.keys(GAP).map(k=>G[k]?k+' 마지막 '+fmtD(G[k].last):k+' 기록 없음').join(', ')}
+
+평가 형식 (이 순서로):
+총평: 한 줄 + 10점 만점 점수
+구성: 종목 선택, 순서, 부위 균형 (큰 근육·복합 운동이 먼저인지, 겹치는 종목, 빠진 부위)
+세트 수: 종목별·부위별로 많거나 적은 곳, 주간 목표 대비
+볼륨: 지난번 대비 늘었는지 줄었는지 숫자로
+강도: 세트별 느낌과 횟수를 근거로 (너무 쉬운 세트, 한계 세트 비율, 뒤 세트 피로)
+잘한 점: 1~2개
+다음에 바꿀 점: 2~3개, 종목·무게·횟수·세트를 구체 숫자로
+
+규칙:
+- 한국어 존댓말, 친근하고 솔직하게. 칭찬만 하지 말고 부족한 점도 말해.
+- 기록에 있는 숫자를 근거로 말해. 기록에 없는 건 추측이라고 밝혀.
+- 찌릿·통증이 있으면 증량보다 안전을 먼저 말해.
+- 마크다운 기호(#, **, 표)는 쓰지 말고 소제목 줄과 "- " 목록만 써.
+- 전체 25줄 안쪽.`;
+}
+let revAb=null;
+$('#revGo').onclick=async()=>{
+  if(!aiReady()||!model.items.length)return;
+  await flush();
+  if(revAb)revAb.abort();revAb=new AbortController();
+  const out=$('#revOut'),go=$('#revGo'),d=model.date;
+  revBusy=true;go.disabled=true;out.hidden=false;out.textContent='오늘 운동을 살펴보는 중…';$('#revMeta').textContent='';
+  try{
+    const text=await callAI(buildReview(),t=>{if(model.date===d)out.textContent=t},revAb.signal);
+    revBusy=false;
+    if(model.date===d){model.review={text,at:Date.now()};dirty=true;flush();renderRev()}
+  }catch(e){
+    revBusy=false;
+    if(e&&e.name==='AbortError')return;
+    if(e&&e.code==='not_granted'){$('#rev').hidden=true;return}
+    out.textContent=(e&&e.text)||'';$('#revMeta').textContent=aiErr(e);
+  }finally{go.disabled=false}
+};
+async function showAI(){
+  renderRev();
+  $('#ai').hidden=!aiReady();
+  if(!aiReady())return;
+  let rec=ls.get('wlog.advice',null);
+  if(db){try{const s=await db.doc(mdoc('advice')).get();if(s.exists){const r=s.data();if(!rec||(r.at||0)>(rec.at||0))rec=r}}catch(e){}}
+  if(rec&&rec.text&&$('#aiOut').hidden){$('#aiOut').hidden=false;$('#aiOut').textContent=rec.text;$('#aiMeta').textContent=fmtD(ymd(new Date(rec.at)))+' 받은 추천 · 질문: '+(rec.q||'')}
+}
+async function initAI(){
+  if(inClaude){try{sample=await claude.use('sample')}catch(e){}}
+  showAI();
+}
+
+/* ---------- tabs ---------- */
+function tab(t){
+  for(const b of document.querySelectorAll('nav button')){const on=b.dataset.tab===t;b.setAttribute('aria-selected',on);$('#p-'+b.dataset.tab).hidden=!on}
+  $('#timer').hidden=t!=='log';
+  if(t==='cal'){const d=parse(cur);calY=d.getFullYear();calM=d.getMonth();renderCal()}
+  window.scrollTo(0,0);
+}
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab)};
+
+/* ---------- rest timer ---------- */
+let rest=ls.get('wlog.rest',90),end=0,ti=0;
+const PRE=[60,90,120,180];
+const mmss=s=>Math.floor(s/60)+':'+pad(s%60);
+function renderPre(){$('#tPre').innerHTML=PRE.map(s=>`<button data-r="${s}" aria-pressed="${s===rest}" aria-label="휴식 ${s}초">${mmss(s)}</button>`).join('')}
+function tick(){
+  const left=Math.ceil((end-Date.now())/1000);
+  if(left<=0){clearInterval(ti);ti=0;$('#tLeft').textContent='끝!';$('#tStart').textContent='시작';try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}return}
+  $('#tLeft').textContent=mmss(left);
+}
+function startTimer(){end=Date.now()+rest*1000;clearInterval(ti);ti=setInterval(tick,250);$('#tStart').textContent='끝';tick()}
+$('#tPre').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;rest=+b.dataset.r;ls.set('wlog.rest',rest);renderPre();if(ti)startTimer()};
+$('#tStart').onclick=()=>{if(ti){clearInterval(ti);ti=0;$('#tLeft').textContent='휴식';$('#tStart').textContent='시작'}else startTimer()};
+renderPre();
+
+/* ---------- start ---------- */
+for(const w of ls.get('wlog.v1',[]))if(w&&w.date)W.set('w'+w.date,w);
+custom=ls.get('wlog.custom',[]);
+loadModel();renderLog();renderSide();status(stLabel());
+
+async function pushNewer(remote){
+  for(const [id,l] of W){const r=remote.get(id);if(!r||(l.updated||0)>(r.updated||0)){try{await db.doc(wdoc(id)).set(l)}catch(e){}}}
+}
+async function connect(){
+  if(!dbApi||db)return;
+  db=dbApi;status('동기화 중…');
+  try{const c=await db.doc(mdoc('custom')).get();if(c.exists){custom=[...new Set([...custom,...(c.data().names||[])])];ls.set('wlog.custom',custom)}await db.doc(mdoc('custom')).set({names:custom})}catch(e){}
+  if(isOwner){
+    try{const s=await db.collection('workouts').get();let ch=false;for(const d of s.docs){const v=d.data();if(!v||!v.date)continue;const id='w'+v.date,l=W.get(id);if(!l||(v.updated||0)>(l.updated||0)){W.set(id,clone(v));ch=true}}if(ch){saveLocal();loadModel();renderLog();renderSide()}}catch(e){}
+  }
+  try{const r=await db.doc(mdoc('profile')).get();if(r.exists){const v=r.data();if(!prof||(v.at||0)>(prof.at||0))setProf(v,false)}if(prof)await db.doc(mdoc('profile')).set(prof)}catch(e){}
+  let first=true;
+  unsub=db.collection(P()).onSnapshot(async snap=>{
+    if(!db||(snap.metadata&&snap.metadata.fromCache))return;
+    const remote=new Map();
+    for(const d of snap.docs){const v=d.data();if(v&&v.date)remote.set('w'+v.date,v)}
+    let changed=false;
+    for(const [id,v] of remote){const l=W.get(id);if(!l||(v.updated||0)>(l.updated||0)){W.set(id,clone(v));changed=true}}
+    if(changed)saveLocal();
+    if(first){first=false;await pushNewer(remote)}
+    const ed=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#list');
+    if(changed&&!dirty&&!saving&&!ed){const r=W.get('w'+cur);if(JSON.stringify((r&&r.items)||[])!==JSON.stringify(model.items)){loadModel();renderLog()}}
+    renderSide();status(stLabel());
+  },err=>{status('동기화 실패 · 이 기기엔 저장돼요')});
+}
+function disconnect(){try{typeof unsub==='function'&&unsub()}catch(e){}unsub=null;db=null;status(stLabel())}
+
+/* ---------- profile ---------- */
+function setProf(v,save){
+  prof={text:v.text||'',priorities:v.priorities||null,targets:v.targets||null,prioSub:v.prioSub||'',at:v.at||Date.now()};
+  ls.set('wlog.profile',prof);
+  if(save&&db){db.doc(mdoc('profile')).set(prof).catch(()=>{})}
+  applyProf();
+}
+function applyProf(){
+  TGT=(prof&&prof.targets)||DEF_TGT;
+  const pin=$('#profIn');if(document.activeElement!==pin)pin.value=(prof&&prof.text)||'';
+  const pr=prof&&prof.priorities;
+  $('#priBox').hidden=!(pr&&pr.length);
+  if(pr&&pr.length){$('#priSub').textContent=prof.prioSub||'';$('#pri').innerHTML=pr.map(x=>`<li><b>${esc(x[0])}</b>${esc(x[1])}</li>`).join('')}
+  renderSide();
+}
+let pt=0;
+$('#profIn').addEventListener('input',e=>{const t=e.target.value;clearTimeout(pt);pt=setTimeout(()=>setProf({...(prof||{}),text:t,at:Date.now()},true),600)});
+applyProf();
+
+/* ---------- storage settings ---------- */
+let acctN=null;
+function renderSet(){
+  for(const b of document.querySelectorAll('.opt')){b.setAttribute('aria-pressed',String(syncOn===(b.dataset.sync==='1')));if(b.dataset.sync==='1')b.disabled=!dbApi}
+  $('#setInfo').textContent=!dbApi?'계정 저장소에 연결할 수 없어서 지금은 이 기기에만 저장할 수 있어요. Claude에 로그인한 상태로 열면 동기화를 켤 수 있어요.'
+    :acctN?`계정에 저장된 기록이 ${acctN}일 있어요. 동기화를 켜면 이 기기 기록과 합쳐서 가져와요.`
+    :syncOn?'동기화를 끄면 지금까지의 기록은 이 기기에 그대로 남고, 계정 기록도 지워지지 않아요.':'';
+}
+function renderAISet(){
+  for(const b of document.querySelectorAll('#aiOpts .opt'))b.setAttribute('aria-pressed',String(aiOn===(b.dataset.ai==='1')));
+  $('#aiDesc').textContent=inClaude?(sample?'지금 쓰는 Claude 계정으로 추천을 받아요.':'이 화면에서는 Claude에 연결할 수 없어요.'):'내 Anthropic API 키를 넣으면 추천을 받을 수 있어요.';
+  $('#keyBox').hidden=inClaude||!aiOn;
+  $('#keyIn').value=apiKey;$('#modelIn').value=aiModel;
+  if(!inClaude){$('#syncOpts').hidden=true;$('#setInfo').textContent='';$('#setWhere').textContent='이 버전은 기록을 이 기기에만 저장해요. 다른 기기로 옮길 때는 백업을 써요.'}
+}
+document.querySelector('#aiOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;aiOn=b.dataset.ai==='1';ls.set('wlog.ai',aiOn);renderAISet();showAI();if(aiOn&&!inClaude&&!apiKey)$('#keyIn').focus()};
+$('#keyIn').addEventListener('input',e=>{apiKey=e.target.value.trim();ls.set('wlog.key',apiKey);showAI()});
+$('#modelIn').onchange=e=>{aiModel=e.target.value;ls.set('wlog.model',aiModel)};
+$('#instGo').onclick=async()=>{if(!installEvt)return toast('브라우저 메뉴에서 "앱 설치"를 눌러 주세요');installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;$('#instBox').hidden=true};
+/* backup */
+let dl=null;
+$('#bkOut').onclick=async()=>{
+  const data=JSON.stringify({app:'wlog',v:1,at:Date.now(),workouts:[...W.values()],custom,profile:prof},null,1);
+  const filename='workout-backup-'+ymd(new Date())+'.json';
+  if(inClaude){
+    try{dl=dl||await claude.use('downloads')}catch(e){}
+    if(dl){try{await dl.save({filename,data});toast('백업 파일을 저장했어요');return}catch(e){}}
+    try{await navigator.clipboard.writeText(data);toast('파일 저장이 안 돼서 백업 내용을 복사했어요')}catch(e){toast('백업을 저장하지 못했어요')}
+    return;
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('백업 파일을 저장했어요');
+};
+document.querySelector('.bkin').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#bkIn').click()}});
+$('#bkIn').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let j;try{j=JSON.parse(await f.text())}catch(err){return toast('백업 파일을 읽을 수 없어요')}
+  if(!j||j.app!=='wlog'||!Array.isArray(j.workouts))return toast('이 앱의 백업 파일이 아니에요');
+  await flush();let n=0;
+  for(const v of j.workouts){if(!v||typeof v.date!=='string'||!Array.isArray(v.items))continue;const id='w'+v.date,l=W.get(id);if(!l||(v.updated||0)>(l.updated||0)){W.set(id,v);n++;if(db){try{await db.doc(wdoc(id)).set(v)}catch(err){}}}}
+  if(Array.isArray(j.custom)){custom=[...new Set([...custom,...j.custom.filter(x=>typeof x==='string')])];ls.set('wlog.custom',custom);if(db){try{await db.doc(mdoc('custom')).set({names:custom})}catch(err){}}}
+  if(j.profile&&j.profile.text&&(!prof||!prof.text))setProf(j.profile,true);
+  saveLocal();loadModel();renderLog();renderSide();toast(n+'일 기록을 불러왔어요');
+};
+const openSet=()=>{renderSet();renderAISet();$('#instBox').hidden=!installEvt;$('#setSheet').hidden=false};
+const closeSet=()=>{$('#setSheet').hidden=true};
+$('#status').onclick=openSet;
+$('#closeSet').onclick=closeSet;
+$('#setSheet').addEventListener('click',e=>{if(e.target.id==='setSheet')closeSet()});
+document.querySelector('.opts').onclick=async e=>{
+  const b=e.target.closest('.opt');if(!b||b.disabled)return;
+  const on=b.dataset.sync==='1';
+  if(on!==syncOn||syncOn===null){syncOn=on;ls.set('wlog.sync',on);if(on){await flush();connect();toast('계정 동기화를 켰어요')}else{disconnect();toast('이 기기에만 저장해요')}}
+  renderSet();closeSet();
+};
+/* ---------- onboarding ---------- */
+const CLAUDE_URL='https://claude.ai/artifact/GStCw8HkAFZGuXStGtDBrM';
+function openOnb(){
+  $('#oKey').hidden=inClaude;
+  $('#oDesc').textContent=inClaude
+    ?(dbApi?'내 Claude 계정에 기록을 동기화하고, 내 계정으로 추천을 받아요.'+(acctN?` 계정에 저장된 기록 ${acctN}일을 가져와요.`:''):'내 Claude 계정으로 추천을 받아요.')
+    :'Claude 계정이 있으면 Claude 안에서 열어요. 내 계정으로 기록이 동기화되고, 내 계정으로 추천을 받아요. 이 기기 기록은 설정의 백업으로 옮길 수 있어요.';
+  $('#onb').hidden=false;
+}
+$('#onbOpts').onclick=async e=>{
+  const b=e.target.closest('.opt');if(!b)return;const o=b.dataset.o;
+  ls.set('wlog.onboard',true);$('#onb').hidden=true;
+  if(o==='claude'){
+    if(!inClaude){location.href=CLAUDE_URL;return}
+    aiOn=true;ls.set('wlog.ai',true);
+    if(dbApi){syncOn=true;ls.set('wlog.sync',true);await flush();connect()}
+    showAI();toast('Claude와 연동했어요');
+  }else if(o==='key'){
+    aiOn=true;ls.set('wlog.ai',true);openSet();setTimeout(()=>$('#keyIn').focus(),50);
+  }else{
+    aiOn=false;ls.set('wlog.ai',false);syncOn=false;ls.set('wlog.sync',false);disconnect();showAI();toast('이 기기에서 따로 써요');
+  }
+};
+if(!inClaude&&!ls.get('wlog.onboard',false))openOnb();
+
+async function start(){
+  if(!window.claude||!claude.use)return;
+  let u=null;try{u=await claude.use('user')}catch(e){}
+  if(u){try{isOwner=!!(await u.isOwner())}catch(e){}try{uid=await u.id()}catch(e){}}
+  try{dbApi=await claude.use('db')}catch(e){}
+  if(dbApi&&isOwner&&(!prof||!prof.text)){try{const r=await dbApi.doc('meta/profile').get();if(r.exists)setProf({...r.data(),at:Date.now()},true)}catch(e){}}
+  if(!uid)dbApi=null;
+  if(!dbApi){if(syncOn===null&&!ls.get('wlog.onboard',false))openOnb();return}
+  if(syncOn===true){connect();return}
+  if(syncOn===null&&!ls.get('wlog.onboard',false)){
+    const ds=new Set(),cnt=async path=>{try{const s=await dbApi.collection(path).get();for(const d of s.docs){const v=d.data();if(v&&v.items&&v.items.length)ds.add(v.date)}}catch(e){}};
+    await cnt(P());if(isOwner)await cnt('workouts');acctN=ds.size;
+    openOnb();
+  }
+}
+start().then(initAI);
+}
+</script>
+</body>
+</html>
