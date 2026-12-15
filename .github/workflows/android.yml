@@ -53,9 +53,21 @@ jobs:
           find . -name 'splash.png' -exec cp "$GITHUB_WORKSPACE/android-res/splash.png" {} \;
 
       - name: 같은 서명 키 쓰기 (업데이트해도 기록 유지)
+        working-directory: app/android/app
         run: |
-          mkdir -p ~/.android
-          cp android-res/debug.keystore ~/.android/debug.keystore
+          cat >> build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file(System.getenv("GITHUB_WORKSPACE") + "/android-res/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+          }
+          GRADLE
 
       - name: APK 빌드
         working-directory: app
@@ -65,6 +77,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/workout.apk"
+          keytool -printcert -jarfile "$GITHUB_WORKSPACE/workout.apk" | grep SHA256
 
       - uses: actions/upload-artifact@v4
         with:
