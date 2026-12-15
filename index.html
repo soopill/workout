@@ -349,6 +349,7 @@ summary{font-weight:700;cursor:pointer;min-height:24px}
 #keyIn,#modelIn{margin-top:4px}
 .instb{background:var(--acc);color:var(--on);font-weight:700;padding:0 16px}
 #instBox[hidden]{display:none}
+#fbBox[hidden],#fbForm[hidden],#fbIs[hidden]{display:none}
 .opts{display:grid;gap:8px}
 .opts[hidden]{display:none}
 .opt{display:block;text-align:start;background:var(--card);border:2px solid transparent;padding:12px 14px;line-height:1.45}
@@ -389,6 +390,15 @@ summary{font-weight:700;cursor:pointer;min-height:24px}
       <button class="opt" data-sync="1"><b>계정과 동기화</b><span>이 기기에도 저장하면서 내 Claude 계정에도 올려요. 동기화를 켠 다른 기기들과 기록이 합쳐져요.</span></button>
     </div>
     <p class="s2" id="setInfo"></p>
+    <div id="fbBox" hidden>
+      <div id="fbForm">
+        <input id="fbEmail" type="email" autocomplete="email" placeholder="이메일" aria-label="이메일">
+        <input id="fbPw" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" aria-label="비밀번호" style="margin-top:6px">
+        <div class="bk" style="margin-top:8px"><button id="fbIn" class="instb">로그인</button><button id="fbUp">처음이에요 (가입)</button><button id="fbReset">비밀번호 찾기</button></div>
+      </div>
+      <div id="fbIs" hidden><p class="s2"><b id="fbWho"></b> 계정으로 동기화 중이에요. 이 계정으로 로그인한 웹, 앱, PC가 같은 기록을 써요.</p><div class="bk"><button id="fbOutBtn">로그아웃</button></div></div>
+      <p class="s2" id="fbMsg" aria-live="polite"></p>
+    </div>
     <div id="instBox" hidden>
       <h3 class="h3">앱으로 설치</h3>
       <p class="s2">이 기기에 앱으로 설치하면 앱 목록에 아이콘이 생기고, 주소창 없이 열리고, 인터넷이 없어도 기록할 수 있어요.</p>
@@ -462,7 +472,7 @@ if(!inClaude&&!inApp&&location.protocol.startsWith('http')){
 }
 let aiOn=ls.get('wlog.ai',inClaude),apiKey=ls.get('wlog.key',''),aiModel=ls.get('wlog.model','claude-haiku-5-5');
 let uid=null,isOwner=false,prof=ls.get('wlog.profile',null);
-const P=()=>'data/users/'+uid,wdoc=id=>P()+'/'+id,mdoc=n=>P()+'/lists/meta/'+n;
+let P=()=>'data/users/'+uid,wdoc=id=>P()+'/'+id,mdoc=n=>P()+'/lists/meta/'+n;
 let db=null,dbApi=null,unsub=null,syncOn=ls.get('wlog.sync',null);
 const W=new Map();
 let custom=[];
@@ -1178,7 +1188,9 @@ function renderAISet(){
   $('#aiDesc').textContent=inClaude?(sample?'지금 쓰는 Claude 계정으로 추천을 받아요.':'이 화면에서는 Claude에 연결할 수 없어요.'):'내 Anthropic API 키를 넣으면 추천을 받을 수 있어요.';
   $('#keyBox').hidden=inClaude||!aiOn;
   $('#keyIn').value=apiKey;$('#modelIn').value=aiModel;
-  if(!inClaude){$('#syncOpts').hidden=true;$('#setInfo').textContent='';$('#setWhere').textContent='이 버전은 기록을 이 기기에만 저장해요. 다른 기기로 옮길 때는 백업을 써요.'}
+  if(!inClaude){$('#syncOpts').hidden=true;$('#setInfo').textContent='';
+    if(FB_CONFIG){$('#fbBox').hidden=false;$('#setWhere').textContent='로그인하지 않으면 이 기기에만 저장돼요. 이메일로 로그인하면 같은 계정으로 로그인한 웹, 앱, PC의 기록이 합쳐져서 자동으로 맞춰져요.';renderFb()}
+    else $('#setWhere').textContent='이 버전은 기록을 이 기기에만 저장해요. 다른 기기로 옮길 때는 백업을 써요.'}
 }
 document.querySelector('#aiOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;aiOn=b.dataset.ai==='1';ls.set('wlog.ai',aiOn);renderAISet();showAI();if(aiOn&&!inClaude&&!apiKey)$('#keyIn').focus()};
 $('#keyIn').addEventListener('input',e=>{apiKey=e.target.value.trim();ls.set('wlog.key',apiKey);showAI()});
@@ -1227,6 +1239,62 @@ document.querySelector('.opts').onclick=async e=>{
   if(on!==syncOn||syncOn===null){syncOn=on;ls.set('wlog.sync',on);if(on){await flush();connect();toast('계정 동기화를 켰어요')}else{disconnect();toast('이 기기에만 저장해요')}}
   renderSet();closeSet();
 };
+/* ---------- email-login sync (outside Claude) ---------- */
+const FB_CONFIG={apiKey:"AIzaSyDk5MvNOGXBFdpo864F7Y_uBVYpkkStLqA",authDomain:"workoutsp-9d98c.firebaseapp.com",projectId:"workoutsp-9d98c",storageBucket:"workoutsp-9d98c.firebasestorage.app",messagingSenderId:"850238392408",appId:"1:850238392408:web:b0dc4845cae56452b4622d"};
+const FBV='10.14.1';
+let fb=null,fbUser=null,fbLoading=null;
+const loadJs=src=>new Promise((ok,no)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=no;document.head.appendChild(t)});
+function loadFb(){
+  if(fbLoading)return fbLoading;
+  fbLoading=(async()=>{
+    for(const m of ['app','auth','firestore'])await loadJs(`https://www.gstatic.com/firebasejs/${FBV}/firebase-${m}-compat.js`);
+    fb=window.firebase;fb.initializeApp(FB_CONFIG);
+    fb.auth().onAuthStateChanged(u=>{fbUser=u;ls.set('wlog.fb',!!u);onFbUser()});
+    return fb;
+  })();
+  fbLoading.catch(()=>{fbLoading=null});
+  return fbLoading;
+}
+function fbAdapter(fs){
+  const wrap=s=>({metadata:{fromCache:s.metadata.fromCache},docs:s.docs.map(d=>({id:d.id,data:()=>d.data()}))});
+  return {
+    doc:p=>{const r=fs.doc(p);return {get:async()=>{const x=await r.get();return {exists:x.exists,data:()=>x.data()}},set:v=>r.set(v),delete:()=>r.delete()}},
+    collection:p=>{const c=fs.collection(p);return {get:async()=>wrap(await c.get()),onSnapshot:(f,e)=>c.onSnapshot(x=>f(wrap(x)),e)}}
+  };
+}
+async function onFbUser(){
+  if(fbUser){
+    uid=fbUser.uid;
+    P=()=>'users/'+uid+'/workouts';wdoc=id=>P()+'/'+id;mdoc=n=>'users/'+uid+'/meta/'+n;
+    disconnect();dbApi=fbAdapter(fb.firestore());syncOn=true;
+    await flush();connect();
+  }else{disconnect();dbApi=null;syncOn=false;uid=null}
+  renderFb();
+}
+function renderFb(){
+  if(!FB_CONFIG)return;
+  $('#fbForm').hidden=!!fbUser;$('#fbIs').hidden=!fbUser;
+  if(fbUser)$('#fbWho').textContent=fbUser.email||'내';
+}
+const FBERR={'auth/invalid-credential':'이메일이나 비밀번호가 맞지 않아요.','auth/wrong-password':'비밀번호가 맞지 않아요.','auth/user-not-found':'가입된 이메일이 아니에요. "처음이에요"로 가입해 주세요.','auth/email-already-in-use':'이미 가입된 이메일이에요. 로그인을 눌러 주세요.','auth/weak-password':'비밀번호는 6자 이상이어야 해요.','auth/invalid-email':'이메일 형식이 맞지 않아요.','auth/missing-password':'비밀번호를 입력해 주세요.','auth/network-request-failed':'인터넷 연결을 확인해 주세요.','auth/too-many-requests':'시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.'};
+async function fbDo(kind){
+  const em=$('#fbEmail').value.trim(),pw=$('#fbPw').value,msg=$('#fbMsg');
+  if(!em)return msg.textContent='이메일을 입력해 주세요.';
+  msg.textContent='잠시만요…';
+  try{
+    await loadFb();const a=fb.auth();
+    if(kind==='in')await a.signInWithEmailAndPassword(em,pw);
+    else if(kind==='up')await a.createUserWithEmailAndPassword(em,pw);
+    else{await a.sendPasswordResetEmail(em);msg.textContent='비밀번호 재설정 메일을 보냈어요. 메일함을 확인해 주세요.';return}
+    msg.textContent='';$('#fbPw').value='';toast(kind==='up'?'가입했어요. 이제 기록이 동기화돼요':'로그인했어요. 기록을 합치는 중이에요');
+  }catch(e){msg.textContent=FBERR[e&&e.code]||'잘 안 됐어요. 인터넷 연결을 확인하고 다시 해 주세요.'}
+}
+$('#fbIn').onclick=()=>fbDo('in');
+$('#fbUp').onclick=()=>fbDo('up');
+$('#fbReset').onclick=()=>fbDo('reset');
+$('#fbOutBtn').onclick=async()=>{try{await fb.auth().signOut()}catch(e){}ls.set('wlog.fb',false);toast('로그아웃했어요. 기록은 이 기기에 그대로 남아요')};
+if(!inClaude&&FB_CONFIG&&ls.get('wlog.fb',false))loadFb().catch(()=>status('오프라인 · 이 기기에 저장 중'));
+
 /* ---------- onboarding ---------- */
 const CLAUDE_URL='https://claude.ai/artifact/GStCw8HkAFZGuXStGtDBrM';
 function openOnb(){
