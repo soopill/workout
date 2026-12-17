@@ -2028,7 +2028,7 @@ async function checkUpdate(){
   if(Date.now()-updLast<60000)return;updLast=Date.now();
   try{
     const t=await (await fetch('./index.html?v='+Date.now(),{cache:'no-store'})).text();
-    const m=t.match(/const APP_VER='2026-12-17b']+)'/);
+    const m=t.match(/const APP_VER='([^']+)'/);
     if(m&&m[1]!==APP_VER&&m[1]!==updSeen){updRemote=m[1];$('#upd').hidden=false}
   }catch(e){}
 }
