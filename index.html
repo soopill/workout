@@ -740,6 +740,7 @@ summary{font-weight:700;cursor:pointer;min-height:24px}
       <textarea id="admB" maxlength="300" rows="3" placeholder="내용" aria-label="공지 내용"></textarea>
       <div class="bk"><button id="admSend">공지 보내기</button><button id="admOff" hidden>지금 공지 내리기</button></div>
       <p class="s2" id="admNow" style="margin:8px 0 0"></p>
+      <p class="s2" id="admWho" style="margin:4px 0 0"></p>
     </div>
     </div>
     <h3 class="h3">AI 추천</h3>
@@ -806,7 +807,7 @@ const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-const APP_VER='2026-12-17c';
+const APP_VER='2026-12-17d';
 const inClaude=!!(window.claude&&window.claude.use);
 const inApp=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 /* ---------- installable app (outside Claude only) ---------- */
@@ -2319,7 +2320,14 @@ $('#fbOutBtn').onclick=async()=>{try{await fb.auth().signOut()}catch(e){}if(nati
 /* ---------- notices: admin writes one notice, every open web app gets it ---------- */
 const ADMIN_UIDS=['Lkbsps83dlMAt7P8tya0WHF51Rv1'];/* 관리자 구글 계정 UID (Firebase 콘솔 → Authentication → 사용자) */
 let ntcOn=ls.get('wlog.ntc',true),curNotice=null,noticeStarted=false,admArm=0;
-const isAdmin=()=>!!(fbUser&&ADMIN_UIDS.includes(fbUser.uid));
+let claudeDb=null;
+const isAdmin=()=>inClaude?!!(isOwner&&claudeDb):!!(fbUser&&ADMIN_UIDS.includes(fbUser.uid));
+/* where the notice lives: Firebase for the web version, the artifact's own db in Claude */
+const noticeRef=()=>inClaude?claudeDb.doc('notice/current'):fb.firestore().doc('public/notice');
+async function startNoticeClaude(){
+  if(!inClaude||!claudeDb||noticeStarted)return;noticeStarted=true;
+  try{claudeDb.doc('notice/current').onSnapshot(s=>{curNotice=s&&s.exists?s.data():null;onNotice(curNotice);renderAdmin()},()=>{})}catch(e){noticeStarted=false}
+}
 async function startNotice(){
   if(noticeStarted||inClaude||inApp||!FB_CONFIG||!location.protocol.startsWith('http'))return;
   noticeStarted=true;
@@ -2346,6 +2354,7 @@ $('#ntcOpts').onclick=async e=>{const b=e.target.closest('[data-c]');if(!b)retur
 };
 function renderAdmin(){
   const on=isAdmin();$('#admBlk').hidden=!on;if(!on)return;
+  $('#admWho').textContent=inClaude?'Claude에서 이 앱을 여는 사람에게 보내요. 앱을 열 때 화면에 떠요 (폰 알림은 없어요). 웹 버전 사용자에게는 웹 버전에서 따로 보내야 해요.':'웹 버전 사용자에게 보내요. 앱을 켜 둔 사람은 폰 알림으로 받아요. Claude 버전 사용자에게는 Claude 버전에서 따로 보내야 해요.';
   const n=curNotice;
   $('#admNow').textContent=n&&n.id&&!n.off?`지금 올라간 공지: "${n.title||'공지'}" · ${new Date(n.at||0).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}`:'지금 올라간 공지가 없어요.';
   $('#admOff').hidden=!(n&&n.id&&!n.off);
@@ -2355,15 +2364,15 @@ $('#admSend').onclick=async()=>{
   if(!t&&!bd)return toast('제목이나 내용을 적어 주세요');
   if(Date.now()-admArm>4000){admArm=Date.now();$('#admSend').textContent='한 번 더 누르면 보내요';setTimeout(()=>{$('#admSend').textContent='공지 보내기'},4000);return}
   admArm=0;$('#admSend').disabled=true;$('#admSend').textContent='보내는 중…';
-  const n={id:Date.now().toString(36),title:t.slice(0,40),body:bd.slice(0,300),at:Date.now(),by:fbUser.uid,off:false};
+  const n={id:Date.now().toString(36),title:t.slice(0,40),body:bd.slice(0,300),at:Date.now(),by:inClaude?'owner':fbUser.uid,off:false};
   ls.set('wlog.noticeSeen',n.id);ls.set('wlog.noticeNtf',n.id);
-  try{await fb.firestore().doc('public/notice').set(n);$('#admT').value='';$('#admB').value='';toast('공지를 보냈어요')}
-  catch(e){toast(e&&e.code==='permission-denied'?'관리자 권한이 없어요. Firebase 규칙을 확인해 주세요':'공지를 보내지 못했어요. 인터넷을 확인해 주세요')}
+  try{await noticeRef().set(n);$('#admT').value='';$('#admB').value='';toast('공지를 보냈어요')}
+  catch(e){toast(inClaude?'공지를 보내지 못했어요. 잠시 뒤 다시 해 주세요':e&&e.code==='permission-denied'?'관리자 권한이 없어요. Firebase 규칙을 확인해 주세요':'공지를 보내지 못했어요. 인터넷을 확인해 주세요')}
   finally{$('#admSend').disabled=false;$('#admSend').textContent='공지 보내기'}
 };
 $('#admOff').onclick=async()=>{
   if(!curNotice)return;
-  try{await fb.firestore().doc('public/notice').set({...curNotice,off:true});toast('공지를 내렸어요')}catch(e){toast('공지를 내리지 못했어요')}
+  try{await noticeRef().set({...curNotice,off:true});toast('공지를 내렸어요')}catch(e){toast('공지를 내리지 못했어요')}
 };
 
 if(!inClaude&&FB_CONFIG&&ls.get('wlog.fb',false))loadFb().catch(()=>status('오프라인 · 이 기기에 저장 중'));
@@ -2406,6 +2415,7 @@ async function start(){
   let u=null;try{u=await claude.use('user')}catch(e){}
   if(u){try{isOwner=!!(await u.isOwner())}catch(e){}try{uid=await u.id()}catch(e){}}
   try{dbApi=await claude.use('db')}catch(e){}
+  claudeDb=dbApi;startNoticeClaude();
   if(dbApi&&isOwner&&(!prof||!prof.text)){try{const r=await dbApi.doc('meta/profile').get();if(r.exists)setProf({...r.data(),at:Date.now()},true)}catch(e){}}
   if(!uid)dbApi=null;
   if(!dbApi){if(syncOn===null&&!ls.get('wlog.onboard',false))openOnb();return}
